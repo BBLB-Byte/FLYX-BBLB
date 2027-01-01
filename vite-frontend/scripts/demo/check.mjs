@@ -16,6 +16,9 @@ import path from "node:path";
 const dir = path.resolve(process.argv[2] || "dist-demo");
 const BASE = "/FLYX-BBLB/demo/";
 const ADMIN_PAGES = ["dashboard", "node", "tunnel", "forward", "config", "profile"];
+const REQUIRED_TEXT = {
+  dashboard: ["流量统计", "转发规则流量排行"],
+};
 const SETTLE_MS = 2500;
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
@@ -97,9 +100,14 @@ async function visit(role, route) {
   current = `${role} #/${route}`;
   await page("Page.navigate", { url: `${origin}${BASE}#/${route}` });
   await sleep(SETTLE_MS);
-  const state = await evaluate(`({ hash: location.hash, text: document.body.innerText.length })`);
+  const state = await evaluate(`({ hash: location.hash, text: document.body.innerText })`);
   if (!state.hash.startsWith(`#/${route}`)) problems.push(`${current}: ended up at ${state.hash} (signed out?)`);
-  else if (state.text < 40) problems.push(`${current}: blank page`);
+  else if (state.text.length < 40) problems.push(`${current}: blank page`);
+  else {
+    for (const needle of REQUIRED_TEXT[route] || []) {
+      if (!state.text.includes(needle)) problems.push(`${current}: missing "${needle}"`);
+    }
+  }
 }
 
 current = "admin (first load)";

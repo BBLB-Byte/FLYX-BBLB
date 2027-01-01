@@ -28,6 +28,8 @@ features:
     details: 配置入口到出口的转发隧道，支持多跳链路、IPv4/IPv6 偏好、诊断和隧道质量监控。
   - title: 端口转发规则
     details: 管理入口端口到目标地址的 TCP/UDP 转发，支持批量启停、排序、导入导出、流量统计和失败诊断。
+  - title: 首页流量总览
+    details: 首页汇总服务器周期流量和转发累计流量，提供 24 小时 / 30 天 / 12 个月趋势图与转发规则流量排行。
   - title: Agent 与 nftables 两种下发方式
     details: 重复用 Agent 管理远程服务器，也可以使用 nftables 模式由面板经 SSH 下发纯转发规则。
   - title: 个人管理员模式
