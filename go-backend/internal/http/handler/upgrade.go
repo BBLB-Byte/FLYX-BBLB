@@ -493,6 +493,9 @@ func (h *Handler) onNodeOnline(nodeID int64) {
 	}
 	defer h.finishNodeOnlineRedeploy(nodeID)
 
+	// Keep legacy shared-runtime records reconciled when an old deployment has
+	// them. The sharing UI/API and background cleanup are no longer exposed.
+	h.reconcileSharedNodeRuntime(nodeID)
 	if !h.redeployLocalNodeRuntime(nodeID) {
 		h.scheduleNodeLocalRuntimeRetry(nodeID)
 	} else {
@@ -649,7 +652,9 @@ func (h *Handler) finishNodeOnlineRedeploy(nodeID int64) {
 }
 
 func (h *Handler) redeployNodeRuntimeAfterUpgrade(nodeID int64) bool {
-	return h.redeployLocalNodeRuntime(nodeID)
+	sharedOK := h.reconcileSharedNodeRuntime(nodeID)
+	localOK := h.redeployLocalNodeRuntime(nodeID)
+	return sharedOK && localOK
 }
 
 func (h *Handler) reconcileSharedNodeRuntime(nodeID int64) bool {
