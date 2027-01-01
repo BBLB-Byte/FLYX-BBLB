@@ -706,13 +706,32 @@ activate_panel_update_files() {
   fi
 }
 
+# Docker Compose writes one line per image-layer refresh when stdout is not
+# a terminal. Successful installs only need the final image/resource/container
+# summary; keep duplicate redraw lines out of the console.
+print_panel_compose_summary() {
+  local output="$1"
+  [[ -n "$output" ]] || return 0
+  printf '%s\n' "$output" | tr -d '\r' | awk '
+    function is_layer_event(id, action) {
+      sub(/^sha256:/, "", id)
+      return length(id) >= 12 && id ~ /^[0-9a-f]+$/ && (action == "Downloading" || action == "Extracting" || action == "Download" || action == "Pull" || action == "Waiting" || action == "Verifying" || action == "Already")
+    }
+    {
+      if (is_layer_event($1, $2)) next
+      if (seen[$0]++) next
+      print
+    }
+  '
+}
+
 # 3.4.0 renamed the network's Compose key. An existing network keeps the other
 # key in its com.docker.compose.network label and Compose refuses to reuse it;
 # recreate the network (volumes are kept) and run the same command again.
 panel_compose_up() {
   local output
   if output=$(run_panel_compose up "$@" 2>&1); then
-    printf '%s\n' "$output"
+    print_panel_compose_summary "$output"
     return 0
   fi
   printf '%s\n' "$output"
@@ -727,7 +746,13 @@ panel_compose_up() {
     echo "❌ 无法删除网络 $network，请先断开仍连接它的容器后重试"
     return 1
   fi
-  run_panel_compose up "$@"
+  local retry_output
+  if retry_output=$(run_panel_compose up "$@" 2>&1); then
+    print_panel_compose_summary "$retry_output"
+    return 0
+  fi
+  printf '%s\n' "$retry_output"
+  return 1
 }
 
 start_panel_after_update() {

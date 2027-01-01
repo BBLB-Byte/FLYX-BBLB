@@ -46,7 +46,7 @@ Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distributi
 
 ## ✨ Key Features
 
-**FLYX-BBLB 1.0.0** is the first BBLB-Byte edition, adding optional server quota protection with automatic recovery after reset. It is off by default and requires Agent 1.0.0 or later. Xray and sing-box inbounds can bind direct traffic to a specific source IP. Server address changes also update managed relays and allowlists. See the [changelog](doc/changelog.md).
+**FLYX-BBLB 1.0.1** improves the installer: successful runs now filter repetitive Docker layer progress and print only the image, resource, and container summary, while failures retain the complete log. It also includes optional server quota protection with automatic recovery after reset (off by default; requires Agent 1.0.0 or later). See the [changelog](doc/changelog.md).
 
 - **Multi-Kernel Deployment & Port 443 SNI Multiplexing**: Install and manage **Xray**, **sing-box**, **Snell v4 / v5 / v6**, and **Mieru (`mita`)** per server (two-column kernel cards, one-click dark terminal logs & restart, segmented agent install modal) with one-click presets for VLESS Reality (post-quantum & `xver`), VLESS XHTTP, Hysteria2 (port hopping / Salamander obfs), TUIC, AnyTLS, NaïveProxy, ShadowTLS, Shadowsocks / SS2022, and Mieru. Supports server-range auto port allocation, TCP/UDP L4 port sharing, custom share port overrides, and **agent-native TCP SNI port 443 multiplexing** (share port 443 across multiple proxy protocols and panel HTTPS with wildcard SNI, fallback, and zero-downtime hot reload).
 - **Automated TLS Certificates**: Supports self-signed certs, existing server certs, or automatic ACME issuance & renewal via sing-box (HTTP, Cloudflare, and Aliyun DNS).

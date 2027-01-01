@@ -58,6 +58,34 @@ test_version_precedence() (
   done
 )
 
+test_panel_compose_output_summary() (
+  load_script panel_install.sh
+  sample=$(cat <<'EOF'
+  b87f10215be3 Downloading 6.291MB
+  7ddcaa28d87a Extracting 1B
+  9865051860ed Download complete 0B
+  9865051860ed Pull complete 0B
+ Image ghcr.io/bblb-byte/flyx-bblb-panel-backend:1.0.0 Pulled
+ Network flyx-bblb-network Creating
+ Network flyx-bblb-network Creating
+ Network flyx-bblb-network Created
+ Container flyx-bblb-panel-backend Started
+ Container flyx-bblb-panel-backend Healthy
+ ERROR example failure
+EOF
+)
+  out=$(print_panel_compose_summary "$sample")
+  if printf '%s\n' "$out" | grep -Eq 'Downloading|Extracting|Download complete|Pull complete'; then
+    echo "layer progress leaked: $out" >&2
+    exit 1
+  fi
+  [[ $(printf '%s\n' "$out" | wc -l | tr -d ' ') == 6 ]]
+  printf '%s\n' "$out" | grep -Fq 'Image ghcr.io/bblb-byte/flyx-bblb-panel-backend:1.0.0 Pulled'
+  printf '%s\n' "$out" | grep -Fq 'Network flyx-bblb-network Created'
+  printf '%s\n' "$out" | grep -Fq 'Container flyx-bblb-panel-backend Healthy'
+  printf '%s\n' "$out" | grep -Fq 'ERROR example failure'
+)
+
 test_panel_new_install_defaults() (
   load_script panel_install.sh
   root=$(mktemp -d)
@@ -202,6 +230,7 @@ test_panel_https_setup() (
 
 test_agent_installation_identity
 test_version_precedence
+test_panel_compose_output_summary
 test_panel_new_install_defaults
 test_panel_legacy_detection
 test_panel_install_dir_and_ports

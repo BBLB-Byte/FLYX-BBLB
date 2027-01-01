@@ -4,6 +4,14 @@
 
 版本下载见 [GitHub Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)。1.0.0 之前的条目保留自上游 FLYX 历史。
 
+## 1.0.1
+
+2027-01-02
+
+- **安装体验**：`panel_install.sh` 成功时过滤 Docker 镜像层的 `Downloading` / `Extracting` / `Pull complete` 等重复进度，并对重复状态行去重，只保留镜像拉取、网络与数据卷创建、容器启动和健康检查摘要。
+- **故障排查**：Compose 启动失败时仍输出完整原始日志，网络标签冲突检测和自动重建流程保持不变。
+- **升级**：仅更新安装脚本；已有 1.0.0 面板与 Agent 无需升级，新安装直接使用 1.0.1。
+
 ## 1.0.0
 
 2027-01-02

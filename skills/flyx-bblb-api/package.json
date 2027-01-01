@@ -1,6 +1,6 @@
 {
   "name": "@flyx-bblb/skill-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Skill for AI assistants to operate FLYX-BBLB panel via REST API. Supports OpenCode, OpenClaw, Claude Code.",
   "keywords": [
     "opencode",

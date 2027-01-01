@@ -2,7 +2,7 @@
   "name": "FLYX-BBLB 默认",
   "short": "default",
   "description": "FLYX-BBLB 内置状态页：服务器卡片 / 列表、资源与连接数、延迟与回程、30 天可用率和历史图表",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "BBLB-Byte",
   "url": "https://github.com/BBLB-Byte/FLYX-BBLB",
   "flyxBblbApi": 1

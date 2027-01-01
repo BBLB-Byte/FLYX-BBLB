@@ -16,7 +16,7 @@ const defaultTheme: ThemePackage = {
   id: "default",
   name: "默认主题",
   author: "FLYX-BBLB Team",
-  version: "1.0.0",
+  version: "1.0.1",
   description: "FLYX-BBLB 内置默认极简黑白主题",
 
   tokens: {
