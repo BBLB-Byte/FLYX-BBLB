@@ -12,6 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dir = path.resolve(process.argv[2] || "dist-demo");
 const BASE = "/FLYX-BBLB/demo/";
@@ -20,6 +21,15 @@ const REQUIRED_TEXT = {
   dashboard: ["流量统计", "转发规则流量排行"],
 };
 const SETTLE_MS = 2500;
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const fixtures = JSON.parse(
+  fs.readFileSync(path.resolve(scriptDir, "../../src/demo/fixtures.json"), "utf8"),
+);
+const serverRows =
+  fixtures.admin["node/list"]?.find((entry) => Array.isArray(entry.res?.data))
+    ?.res.data ?? [];
+const firstServerName =
+  serverRows.find((server) => Number(server.isRemote || 0) !== 1)?.name ?? "";
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 const server = http.createServer((req, res) => {
@@ -114,6 +124,31 @@ current = "admin (first load)";
 await page("Page.navigate", { url: `${origin}${BASE}` });
 await sleep(SETTLE_MS);
 for (const r of ADMIN_PAGES) await visit("admin", r);
+
+// The server list is the only entry to per-server monitoring. Open the first
+// server's action sheet and make sure the monitor action is wired.
+current = "admin #/node monitor";
+await page("Page.navigate", { url: `${origin}${BASE}#/node` });
+await sleep(SETTLE_MS);
+const openedServer = await evaluate(`(() => {
+  const name = ${JSON.stringify(firstServerName)};
+  if (!name) return false;
+  const target = [...document.querySelectorAll("button,[role=button]")].find(
+    (node) => (node.innerText || "").includes(name),
+  );
+  if (!target) return false;
+  target.click();
+  return true;
+})()`);
+if (!openedServer) {
+  problems.push(`${current}: could not open first server`);
+} else {
+  await sleep(600);
+  const hasMonitor = await evaluate(
+    `[...document.querySelectorAll("button,[role=button]")].some((node) => (node.innerText || "").trim() === "监控")`,
+  );
+  if (!hasMonitor) problems.push(`${current}: server actions missing monitor entry`);
+}
 
 for (const n of notes) console.log(`note  ${n}`);
 for (const p of problems) console.log(`FAIL  ${p}`);

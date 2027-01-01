@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.1
+## Version 1.1.2
+
+Version 1.1.2 restores retained functionality that was accidentally removed during the forwarding-only cleanup: per-server monitoring detail access, HTTP / TLS / SOCKS protocol blocking, server latency and cycle traffic on the overview, expiry reminders, and the status theme development guide.
 
 Version 1.1.1 restores the overview traffic statistics for the forwarding-only scope: per-server cycle traffic, cumulative forwarding traffic, 24-hour / 30-day / 12-month history charts, and a ranked list of forwarding rules by traffic.
 

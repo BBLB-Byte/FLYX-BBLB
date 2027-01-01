@@ -1,3 +1,5 @@
+import type { InboundProbe } from "@/api/types";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -6,6 +8,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Link2,
   RefreshCw,
   Server,
@@ -19,10 +22,12 @@ import {
   getTunnelList,
 } from "@/api";
 import { AnimatedPage } from "@/components/animated-page";
+import { probePoints } from "@/components/latency-cell";
 import { PageLoadingState } from "@/components/page-state";
 import { TrafficHistoryChart } from "@/components/traffic-history-chart";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
 import { useI18n } from "@/i18n";
+import { nodeRegionFlag } from "@/pages/node/region";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { formatTraffic } from "@/utils/traffic";
 
@@ -33,10 +38,18 @@ type ServerRow = {
   serverIpV4?: string;
   serverIpV6?: string;
   serverHost?: string;
+  latency?: InboundProbe;
+  expiryTime?: number;
+  expiryReminderDismissed?: number;
   forwardMode?: string;
   group?: string;
+  region?: string;
+  regionDetected?: string;
   trafficResetDay?: number;
 };
+
+const DAY = 86_400_000;
+const EXPIRY_WINDOW = 30 * DAY;
 
 type TunnelRow = {
   id: number;
@@ -66,6 +79,30 @@ function addressOf(server: ServerRow) {
     server.serverHost?.trim() ||
     "等待 Agent 上报"
   );
+}
+
+function serverLatencyMs(server: ServerRow): number | undefined {
+  const points = probePoints(server.latency).filter(
+    (point) => point.ok && typeof point.latencyMs === "number",
+  );
+
+  if (points.length === 0) return undefined;
+
+  return (points.find((point) => point.pinned) ?? points[0]).latencyMs;
+}
+
+function serverDisplayName(server: ServerRow): string {
+  const flag = nodeRegionFlag(server.region || server.regionDetected || "");
+
+  if (!flag || /^\s*[\u{1F1E6}-\u{1F1FF}]/u.test(server.name)) {
+    return server.name;
+  }
+
+  return `${flag} ${server.name}`;
+}
+
+function expiryDays(ms?: number): number {
+  return ms ? Math.ceil((ms - Date.now()) / DAY) : 0;
 }
 
 function StatCard({
@@ -110,7 +147,7 @@ function StatCard({
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [servers, setServers] = useState<ServerRow[]>([]);
   const [tunnels, setTunnels] = useState<TunnelRow[]>([]);
   const [forwards, setForwards] = useState<ForwardRow[]>([]);
@@ -160,15 +197,15 @@ export default function DashboardPage() {
     const onlineServers = servers.filter((server) => isOnline(server.status));
     const activeTunnels = tunnels.filter((tunnel) => tunnel.status !== 0);
     const activeForwards = forwards.filter((forward) => forward.status === 1);
-    const totalIn = forwards.reduce(
+    const totalDown = forwards.reduce(
       (sum, forward) => sum + (forward.inFlow || 0),
       0,
     );
-    const totalOut = forwards.reduce(
+    const totalUp = forwards.reduce(
       (sum, forward) => sum + (forward.outFlow || 0),
       0,
     );
-    const totalTraffic = totalIn + totalOut;
+    const totalTraffic = totalUp + totalDown;
     const serverMonthBytes = Object.values(monthTraffic).reduce(
       (sum, pair) => sum + (pair?.[0] ?? 0) + (pair?.[1] ?? 0),
       0,
@@ -185,6 +222,19 @@ export default function DashboardPage() {
     const topForwardMax = topForwards[0]
       ? (topForwards[0].inFlow || 0) + (topForwards[0].outFlow || 0)
       : 1;
+    const now = Date.now();
+    const shownServers = [...servers]
+      .sort((a, b) => Number(a.status ?? 0) - Number(b.status ?? 0))
+      .slice(0, 8);
+    const expiring = servers
+      .filter(
+        (server) =>
+          server.expiryTime &&
+          server.expiryTime - now <= EXPIRY_WINDOW &&
+          !server.expiryReminderDismissed,
+      )
+      .sort((a, b) => (a.expiryTime ?? 0) - (b.expiryTime ?? 0))
+      .slice(0, 6);
 
     return {
       onlineServers: onlineServers.length,
@@ -192,12 +242,14 @@ export default function DashboardPage() {
       activeTunnels: activeTunnels.length,
       activeForwards: activeForwards.length,
       pausedForwards: forwards.length - activeForwards.length,
-      totalIn,
-      totalOut,
+      totalUp,
+      totalDown,
       totalTraffic,
       serverMonthBytes,
       topForwards,
       topForwardMax,
+      shownServers,
+      expiring,
       hasCustomResetDay: servers.some(
         (server) => Number(server.trafficResetDay ?? 0) > 1,
       ),
@@ -205,23 +257,44 @@ export default function DashboardPage() {
   }, [monthTraffic, servers, tunnels, forwards]);
 
   const issues = useMemo(() => {
+    const now = Date.now();
     const items: Array<{
       key: string;
       title: string;
       detail: string;
       path: string;
+      tone: "danger" | "warning";
     }> = [];
 
-    servers
-      .filter((server) => !isOnline(server.status))
-      .forEach((server) => {
+    servers.forEach((server) => {
+      if (!isOnline(server.status)) {
         items.push({
           key: `server-${server.id}`,
           title: server.name,
           detail: t("服务器离线，Agent 尚未连接"),
           path: "/node",
+          tone: "warning",
         });
-      });
+      }
+      if (
+        server.expiryTime &&
+        server.expiryTime - now <= EXPIRY_WINDOW &&
+        !server.expiryReminderDismissed
+      ) {
+        const expired = server.expiryTime <= now;
+        const days = Math.ceil((server.expiryTime - now) / DAY);
+
+        items.push({
+          key: `expiry-${server.id}`,
+          title: server.name,
+          detail: expired
+            ? t("服务器已到期")
+            : t("服务器将在 {days} 天后到期", { days }),
+          path: "/node",
+          tone: expired ? "danger" : "warning",
+        });
+      }
+    });
 
     forwards
       .filter((forward) => forward.status !== 1)
@@ -231,10 +304,13 @@ export default function DashboardPage() {
           title: forward.name,
           detail: t("转发规则已暂停或等待下发"),
           path: "/forward",
+          tone: "warning",
         });
       });
 
-    return items.slice(0, 6);
+    return items
+      .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "danger" ? -1 : 1))
+      .slice(0, 8);
   }, [servers, forwards, t]);
 
   if (loading) {
@@ -247,7 +323,13 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-xl font-semibold text-foreground">{t("概览")}</h1>
           <p className="mt-1 text-sm text-default-500">
-            {t("纯转发面板：管理服务器、隧道和端口转发规则")}
+            {t("纯转发面板：管理服务器、隧道和端口转发规则")} ·{" "}
+            {new Date().toLocaleDateString(locale, {
+              month: "long",
+              day: "numeric",
+              weekday: "long",
+            })}{" "}
+            · {t("每 15 秒自动刷新")}
           </p>
         </div>
         <Button
@@ -337,8 +419,8 @@ export default function DashboardPage() {
                   {formatTraffic(stats.totalTraffic)}
                 </div>
                 <div className="truncate text-[11px] tabular-nums text-default-400">
-                  ↑ {formatTraffic(stats.totalIn)} · ↓{" "}
-                  {formatTraffic(stats.totalOut)}
+                  ↑ {formatTraffic(stats.totalUp)} · ↓{" "}
+                  {formatTraffic(stats.totalDown)}
                 </div>
               </div>
             </div>
@@ -404,9 +486,14 @@ export default function DashboardPage() {
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-2xl border border-divider bg-content1 p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              {t("服务器")}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                {t("服务器")}
+              </h2>
+              <span className="text-xs tabular-nums text-default-400">
+                {stats.onlineServers}/{servers.length}
+              </span>
+            </div>
             <button
               className="inline-flex items-center gap-1 text-xs text-default-500 hover:text-foreground"
               type="button"
@@ -421,32 +508,70 @@ export default function DashboardPage() {
               {t("还没有服务器，先添加一台并安装 Agent")}
             </p>
           ) : (
-            <div className="divide-y divide-divider/70">
-              {servers.slice(0, 6).map((server) => (
-                <button
-                  key={server.id}
-                  className="flex w-full items-center gap-3 py-2.5 text-left"
-                  type="button"
-                  onClick={() => navigate("/node")}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      isOnline(server.status) ? "bg-success" : "bg-default-300"
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-foreground">
-                      {server.name}
-                    </span>
-                    <span className="block truncate text-xs text-default-400">
-                      {addressOf(server)}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-xs text-default-400">
-                    {server.forwardMode === "nftables" ? "nftables" : "Agent"}
-                  </span>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {stats.shownServers.map((server) => {
+                const online = isOnline(server.status);
+                const ms = online ? serverLatencyMs(server) : undefined;
+                const pair = monthTraffic[String(server.id)];
+                const monthBytes = pair ? (pair[0] || 0) + (pair[1] || 0) : 0;
+                const mode =
+                  server.forwardMode === "nftables" ? "nftables" : "Agent";
+
+                return (
+                  <button
+                    key={server.id}
+                    className="group flex flex-col justify-between gap-2 rounded-xl border border-divider/80 bg-default-50/50 p-3 text-left transition-colors hover:border-default-400 hover:bg-default-50 dark:bg-default-100/20"
+                    type="button"
+                    onClick={() => navigate("/node")}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            online
+                              ? "bg-success ring-[3px] ring-success/20"
+                              : "bg-danger ring-[3px] ring-danger/20"
+                          }`}
+                        />
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {serverDisplayName(server)}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-xs tabular-nums ${
+                          !online
+                            ? "text-danger"
+                            : ms !== undefined
+                              ? ms < 80
+                                ? "text-success"
+                                : ms < 180
+                                  ? "text-warning-600 dark:text-warning"
+                                  : "text-danger"
+                              : "text-default-400"
+                        }`}
+                      >
+                        {!online
+                          ? t("离线")
+                          : ms !== undefined
+                            ? `${ms} ms`
+                            : t("在线")}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs text-default-400">
+                      <span className="truncate font-mono">
+                        {addressOf(server)}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                        <span className="text-[10px] uppercase">{mode}</span>
+                        {monthBytes > 0 && (
+                          <span>{formatTraffic(monthBytes)}</span>
+                        )}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
@@ -474,7 +599,11 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => navigate(issue.path)}
                 >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                  <AlertTriangle
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      issue.tone === "danger" ? "text-danger" : "text-warning"
+                    }`}
+                  />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-foreground">
                       {issue.title}
@@ -489,6 +618,55 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
+
+      {stats.expiring.length > 0 && (
+        <section className="mt-4 rounded-2xl border border-divider bg-content1 p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-default-500" />
+              <h2 className="text-sm font-semibold text-foreground">
+                {t("即将到期")}
+              </h2>
+            </div>
+            <span className="text-xs tabular-nums text-default-400">
+              {stats.expiring.length}
+            </span>
+          </div>
+          <div className="divide-y divide-divider/80">
+            {stats.expiring.map((server) => {
+              const days = expiryDays(server.expiryTime);
+              const expired = days <= 0;
+
+              return (
+                <button
+                  key={server.id}
+                  className="flex w-full items-center gap-3 py-2.5 text-left text-xs transition-colors first:pt-0 last:pb-0 hover:text-foreground"
+                  type="button"
+                  onClick={() => navigate("/node")}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                    {serverDisplayName(server)}
+                  </span>
+                  <span className="shrink-0 rounded bg-default-100 px-1.5 py-0.5 text-[11px] text-default-500">
+                    {t("服务器")}
+                  </span>
+                  <span
+                    className={`w-24 shrink-0 text-right tabular-nums ${
+                      expired
+                        ? "font-medium text-danger"
+                        : days <= 3
+                          ? "font-medium text-warning-600 dark:text-warning"
+                          : "text-default-500"
+                    }`}
+                  >
+                    {expired ? t("已到期") : t("剩 {days} 天", { days })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="mt-4 rounded-2xl border border-divider bg-content1 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">

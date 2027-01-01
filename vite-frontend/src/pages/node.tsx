@@ -198,6 +198,8 @@ export default function NodePage({
   const [groupFilter, setGroupFilter] = useState("");
   const [nodeToRollback, setNodeToRollback] = useState<Node | null>(null);
   const [nodeToDelete, setNodeToDelete] = useState<Node | null>(null);
+  const [protocolDisabled, setProtocolDisabled] = useState(false);
+  const [protocolDisabledReason, setProtocolDisabledReason] = useState("");
   const [form, setForm] = useState<NodeForm>({
     id: null,
     name: "",
@@ -240,6 +242,11 @@ export default function NodePage({
     socks: 0,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const isNftablesMode = form.forwardMode === "nftables";
+  const protocolControlsDisabled = protocolDisabled || isNftablesMode;
+  const protocolControlsReason = isNftablesMode
+    ? "nftables 模式不支持 agent 协议开关"
+    : protocolDisabledReason || "等待服务器上线后再设置";
 
   const [selectMode, setSelectMode] = useState(false);
   const [sheetNodeId, setSheetNodeId] = useState<number | null>(null);
@@ -717,6 +724,8 @@ export default function NodePage({
     setIsEdit(false);
     setDialogVisible(true);
     resetForm();
+    setProtocolDisabled(true);
+    setProtocolDisabledReason("服务器未在线，等待服务器上线后再设置");
   };
 
   useEffect(() => {
@@ -778,10 +787,20 @@ export default function NodePage({
       sshPrivateKey: node.sshConfig?.privateKey || "",
       sshPassphrase: node.sshConfig?.passphrase || "",
       sshSudoMode: node.sshConfig?.sudoMode || "none",
-      http: 0,
-      tls: 0,
-      socks: 0,
+      http: typeof node.http === "number" ? node.http : 1,
+      tls: typeof node.tls === "number" ? node.tls : 1,
+      socks: typeof node.socks === "number" ? node.socks : 1,
     });
+    const offline = node.connectionStatus !== "online";
+
+    setProtocolDisabled(offline || node.forwardMode === "nftables");
+    setProtocolDisabledReason(
+      node.forwardMode === "nftables"
+        ? "nftables 模式不支持 agent 协议开关"
+        : offline
+          ? "服务器未在线，等待服务器上线后再设置"
+          : "",
+    );
     setDialogVisible(true);
   }, []);
 
@@ -1088,9 +1107,6 @@ export default function NodePage({
           form.serverHost?.trim() ||
           "",
         serverHost: form.serverHost.trim(),
-        http: 0,
-        tls: 0,
-        socks: 0,
       };
 
       const res = await apiCall(data);
@@ -2339,6 +2355,8 @@ export default function NodePage({
         form={form}
         groups={nodeGroups}
         handleSubmit={handleSubmit}
+        protocolControlsDisabled={protocolControlsDisabled}
+        protocolControlsReason={protocolControlsReason}
         setDialogVisible={setDialogVisible}
         setForm={setForm}
         submitLoading={submitLoading}

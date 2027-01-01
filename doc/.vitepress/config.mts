@@ -35,6 +35,7 @@ export default defineConfig({
           { text: "延迟与监控", link: "/guide/latency" },
           { text: "通知", link: "/guide/notify" },
           { text: "状态页", link: "/guide/status-page" },
+          { text: "状态页主题开发", link: "/guide/status-theme-dev" },
         ],
       },
       {
