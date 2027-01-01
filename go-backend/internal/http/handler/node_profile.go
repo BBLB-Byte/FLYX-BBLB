@@ -80,6 +80,13 @@ func nodeProfileUpdates(req map[string]interface{}) (map[string]interface{}, err
 	if err := billingUpdates(req, updates); err != nil {
 		return nil, err
 	}
+	if v, ok := req["trafficGuard"]; ok {
+		enabled, ok := v.(bool)
+		if !ok {
+			return nil, errors.New("超额自动暂停需要布尔值")
+		}
+		updates["traffic_guard"] = enabled
+	}
 	if v, ok := req["trafficQuotaGb"]; ok {
 		quota := asInt64(v, -1)
 		if quota < 0 || quota > maxTrafficQuotaGB {

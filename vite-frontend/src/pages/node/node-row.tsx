@@ -12,6 +12,24 @@ import { NodeLiveStats } from "@/pages/node/node-live-stats";
 import { formatUptime } from "@/pages/node/format";
 import { nodeRegionFlag } from "@/pages/node/region";
 
+export function TrafficGuardBadge({ node }: { node: Node }) {
+  const { t } = useI18n();
+
+  if (!node.trafficGuardError && !node.trafficPaused) return null;
+
+  return (
+    <span className="shrink-0" title={node.trafficGuardError || undefined}>
+      <Chip
+        color={node.trafficGuardError ? "warning" : "danger"}
+        size="sm"
+        variant="flat"
+      >
+        {node.trafficGuardError ? t("流量保护待同步") : t("超额已暂停")}
+      </Chip>
+    </span>
+  );
+}
+
 export interface NodeRowActions {
   toggleSelect: (id: number) => void;
   probeNode: (id: number) => Promise<void>;
@@ -134,6 +152,7 @@ const NodeRowContent = memo(function NodeRowContent({
     <ListRow
       badges={
         <>
+          <TrafficGuardBadge node={node} />
           {isRemoteNode && (
             <Chip className="shrink-0" size="sm" variant="flat">
               {t("远程")}

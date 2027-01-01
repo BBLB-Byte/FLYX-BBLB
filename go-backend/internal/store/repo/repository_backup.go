@@ -262,7 +262,7 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 			Region:         &n.Region,
 			Profile: &model.NodeProfileBackup{
 				Group: n.GroupName, PublicNote: n.PublicNote, Price: n.Price, Currency: n.Currency,
-				TrafficQuotaGB: n.TrafficQuotaGB, TrafficCalc: n.TrafficCalc, TrafficResetDay: n.TrafficResetDay,
+				TrafficGuard: n.TrafficGuard, TrafficQuotaGB: n.TrafficQuotaGB, TrafficCalc: n.TrafficCalc, TrafficResetDay: n.TrafficResetDay,
 			},
 		}
 		if n.ExpiryTime.Valid {
@@ -364,7 +364,7 @@ func (r *Repository) exportForwards() ([]model.ForwardBackup, error) {
 			ID: f.ID, UserID: f.UserID, UserName: f.UserName, Name: f.Name,
 			TunnelID: f.TunnelID, RemoteAddr: f.RemoteAddr, Strategy: f.Strategy,
 			InFlow: f.InFlow, OutFlow: f.OutFlow, CreatedTime: f.CreatedTime,
-			UpdatedTime: f.UpdatedTime, Status: f.Status, Inx: f.Inx,
+			UpdatedTime: f.UpdatedTime, Status: f.Status, QuotaPaused: f.QuotaPaused, Inx: f.Inx,
 			IPMaxConn:            f.IPMaxConn,
 			ProxyProtocol:        f.ProxyProtocol,
 			ProxyProtocolReceive: f.ProxyProtocolReceive,
@@ -778,6 +778,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64) (int, error) 
 			if p.Price >= 0 {
 				item.Price = p.Price
 			}
+			item.TrafficGuard = p.TrafficGuard && p.TrafficQuotaGB > 0 && item.IsRemote == 0 && item.ForwardMode != "nftables"
 			if p.TrafficQuotaGB >= 0 {
 				item.TrafficQuotaGB = p.TrafficQuotaGB
 			}
@@ -785,7 +786,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64) (int, error) 
 				item.TrafficResetDay = p.TrafficResetDay
 			}
 			columns = append(columns, "group_name", "public_note", "price", "currency",
-				"traffic_quota_gb", "traffic_calc", "traffic_reset_day")
+				"traffic_guard", "traffic_quota_gb", "traffic_calc", "traffic_reset_day")
 		}
 		err := tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "id"}},
@@ -883,6 +884,7 @@ func importForwards(tx *gorm.DB, forwards []model.ForwardBackup, now int64) (int
 			CreatedTime:          f.CreatedTime,
 			UpdatedTime:          now,
 			Status:               f.Status,
+			QuotaPaused:          f.Status == 0 && f.QuotaPaused,
 			Inx:                  f.Inx,
 			SpeedID:              sql.NullInt64{Int64: nullableBackupInt64(f.SpeedID), Valid: f.SpeedID != nil && *f.SpeedID > 0},
 			IPMaxConn:            f.IPMaxConn,
@@ -895,7 +897,7 @@ func importForwards(tx *gorm.DB, forwards []model.ForwardBackup, now int64) (int
 			Columns: []clause.Column{{Name: "id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
 				"user_id", "user_name", "name", "tunnel_id", "remote_addr", "strategy",
-				"in_flow", "out_flow", "updated_time", "status", "inx", "speed_id", "ip_max_conn", "ip_speed_id", "proxy_protocol", "proxy_protocol_receive", "proxy_protocol_send",
+				"in_flow", "out_flow", "updated_time", "status", "quota_paused", "inx", "speed_id", "ip_max_conn", "ip_speed_id", "proxy_protocol", "proxy_protocol_receive", "proxy_protocol_send",
 			}),
 		}).Create(&item).Error
 		if err != nil {

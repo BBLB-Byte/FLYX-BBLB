@@ -29,6 +29,9 @@ export interface Node {
   currency?: string;
   /** Monthly traffic quota (GB, 0 = none), how it is counted, reset day. */
   trafficQuotaGb?: number;
+  trafficGuard?: boolean;
+  trafficPaused?: boolean;
+  trafficGuardError?: string;
   trafficCalc?: TrafficCalc;
   trafficResetDay?: number;
   /** Shown on the public status page. */
@@ -88,6 +91,7 @@ export interface NodeForm {
   price: string;
   currency: string;
   trafficQuotaGb: string;
+  trafficGuard: boolean;
   trafficCalc: TrafficCalc;
   trafficResetDay: string;
   /** 流量校正: what the provider says was used this period (GB); "" = keep. */

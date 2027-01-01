@@ -352,12 +352,16 @@ func (r *Repository) ListForwardsByUser(userID int64) ([]model.ForwardRecord, er
 	return out, nil
 }
 
-func (r *Repository) ListForwardsByUserAndStatus(userID int64, status int) ([]model.ForwardRecord, error) {
+func (r *Repository) ListUserForwardsForQuota(userID int64, status int) ([]model.ForwardRecord, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 	var rows []model.Forward
-	if err := r.db.Where("user_id = ? AND status = ?", userID, status).Order("id ASC").Find(&rows).Error; err != nil {
+	q := r.db.Where("user_id = ? AND status = ?", userID, status)
+	if status == 0 {
+		q = q.Where("quota_paused = ?", true)
+	}
+	if err := q.Order("id ASC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := make([]model.ForwardRecord, 0, len(rows))
@@ -365,6 +369,15 @@ func (r *Repository) ListForwardsByUserAndStatus(userID int64, status int) ([]mo
 		out = append(out, mapForwardToRecord(row))
 	}
 	return out, nil
+}
+
+// A flow upload may have rolled the billing window before maintenance runs.
+func (r *Repository) ListUsersWithQuotaPausedForwards() ([]model.User, error) {
+	var users []model.User
+	paused := r.db.Model(&model.Forward{}).Select("user_id").Where("status = 0 AND quota_paused = ?", true)
+	err := r.db.Select("id", "role_id", "flow", "flow_mib", "in_flow", "out_flow").
+		Where("status = 1 AND role_id != 0 AND id IN (?)", paused).Find(&users).Error
+	return users, err
 }
 
 func (r *Repository) ListExpiredUsersWithActiveForwards(nowMs int64) ([]int64, error) {

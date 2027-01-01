@@ -86,6 +86,7 @@ function SplitForm({
     splitFormFromItem(item),
   );
   const [saving, setSaving] = useState(false);
+  const [bindIp, setBindIp] = useState(item.outboundBindIp || "");
   const [outboundIpStrategy, setOutboundIpStrategy] = useState(
     item.outboundIpStrategy || "auto",
   );
@@ -122,6 +123,7 @@ function SplitForm({
         splitRules: splitPayload(rules) ?? [],
         defaultBlock,
         outboundIpStrategy,
+        outboundBindIp: bindIp.trim(),
       });
 
       if (res.code !== 0) {
@@ -158,8 +160,10 @@ function SplitForm({
       </ModalHeader>
       <ModalBody className="space-y-5">
         <OutboundIPSelect
+          bindIp={bindIp}
           kernelType={item.kernelType}
           value={outboundIpStrategy}
+          onBindIpChange={setBindIp}
           onChange={setOutboundIpStrategy}
         />
         <section className="space-y-2">

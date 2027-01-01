@@ -37,7 +37,7 @@ func (r *Repository) exportInbounds() (*model.InboundsBackup, error) {
 			RelayOnly: i.RelayOnly, AcceptProxyProtocol: i.AcceptProxyProtocol,
 			RelayWhitelist: i.RelayWhitelist, WhitelistExtra: i.WhitelistExtra, Enabled: i.Enabled,
 			UploadBytes: i.UploadBytes, DownloadBytes: i.DownloadBytes, Inx: i.Inx,
-			CreatedTime: i.CreatedTime, SourceID: i.SourceID, ImportedName: i.ImportedName, OutboundID: i.OutboundID, SplitRules: i.SplitRules, OutboundIPStrategy: i.OutboundIPStrategy, Tags: i.Tags,
+			CreatedTime: i.CreatedTime, SourceID: i.SourceID, ImportedName: i.ImportedName, OutboundID: i.OutboundID, SplitRules: i.SplitRules, OutboundIPStrategy: i.OutboundIPStrategy, OutboundBindIP: i.OutboundBindIP, Tags: i.Tags,
 			SubscriptionRate: i.SubscriptionRate, DefaultBlock: i.DefaultBlock, RateUpMbps: i.RateUpMbps, RateDownMbps: i.RateDownMbps,
 		})
 	}
@@ -205,7 +205,7 @@ func importInbounds(tx *gorm.DB, b *model.InboundsBackup, now int64) (int, error
 			RelayWhitelist: i.RelayWhitelist, WhitelistExtra: i.WhitelistExtra, Enabled: i.Enabled,
 			UploadBytes: i.UploadBytes, DownloadBytes: i.DownloadBytes, Inx: i.Inx,
 			CreatedTime: i.CreatedTime, UpdatedTime: now, SourceID: i.SourceID, ImportedName: i.ImportedName, OutboundID: i.OutboundID,
-			SplitRules: i.SplitRules, OutboundIPStrategy: strategy, Tags: i.Tags,
+			SplitRules: i.SplitRules, OutboundIPStrategy: strategy, OutboundBindIP: i.OutboundBindIP, Tags: i.Tags,
 			SubscriptionRate: i.SubscriptionRate, DefaultBlock: i.DefaultBlock, RateUpMbps: clampRateMbps(i.RateUpMbps), RateDownMbps: clampRateMbps(i.RateDownMbps),
 		}
 		if err := tx.Clauses(clause.OnConflict{
@@ -214,7 +214,7 @@ func importInbounds(tx *gorm.DB, b *model.InboundsBackup, now int64) (int, error
 				"kernel_id", "node_id", "name", "protocol", "listen", "port", "transport", "security",
 				"settings", "extra", "share_host", "share_address_mode", "share_port", "mux_port", "remark", "relay_only", "accept_proxy_protocol",
 				"relay_whitelist", "whitelist_extra", "enabled", "upload_bytes", "download_bytes",
-				"inx", "updated_time", "source_id", "imported_name", "outbound_id", "split_rules", "outbound_ip_strategy", "tags",
+				"inx", "updated_time", "source_id", "imported_name", "outbound_id", "split_rules", "outbound_ip_strategy", "outbound_bind_ip", "tags",
 				"subscription_rate", "default_block", "rate_up_mbps", "rate_down_mbps",
 			}),
 		}).Create(&item).Error; err != nil {

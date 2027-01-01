@@ -224,6 +224,10 @@ export function InboundFormModal({
         ...prev,
         kernelType,
         ssSubscriptionUsers: kernelType === "xray" && prev.ssSubscriptionUsers,
+        outboundBindIp:
+          kernelType === "xray" || kernelType === "singbox"
+            ? prev.outboundBindIp
+            : "",
         outboundIpStrategy:
           kernelType === "xray" ||
           kernelType === "singbox" ||
@@ -474,7 +478,11 @@ export function InboundFormModal({
                     placeholder="选择服务器"
                     selectedKeys={form.nodeId ? [form.nodeId] : []}
                     onSelectionChange={(keys) =>
-                      set("nodeId", String(Array.from(keys)[0] ?? ""))
+                      setForm((prev) => ({
+                        ...prev,
+                        nodeId: String(Array.from(keys)[0] ?? ""),
+                        outboundBindIp: "",
+                      }))
                     }
                   >
                     {nodeOptions.map((n) => (
@@ -1367,8 +1375,15 @@ export function InboundFormModal({
                         </div>
                       </div>
                       <OutboundIPSelect
+                        addresses={[
+                          shareV4,
+                          shareV6,
+                          ...(selectedNode?.extraIPs || "").split(/[,;\s]+/),
+                        ]}
+                        bindIp={form.outboundBindIp}
                         kernelType={form.kernelType}
                         value={form.outboundIpStrategy}
+                        onBindIpChange={(value) => set("outboundBindIp", value)}
                         onChange={(value) => set("outboundIpStrategy", value)}
                       />
                       <div className="space-y-3 rounded-lg border border-divider p-3">

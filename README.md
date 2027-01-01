@@ -48,6 +48,8 @@
 
 ## ✨ 核心特性
 
+**3.12.3** 支持服务器超额自动暂停和重置恢复（默认关闭，需 Agent 3.12.3 或以上）。Xray 和 sing-box 可按入站指定直连出口 IP。服务器地址变更后会同步相关托管中转和白名单。详见[更新日志](doc/changelog.md)。
+
 - **多内核一键建节点与 443 端口复用**：按服务器安装与管理 **Xray**、**sing-box**、**Snell v4 / v5 / v6**、**Mieru (`mita`)**（双列内核卡片、一键终端日志与重启、紧凑分段式 Agent 安装命令）；内置 VLESS Reality（支持后量子与 `xver`）、VLESS XHTTP、Hysteria2（端口跳跃 / Salamander 混淆）、TUIC、AnyTLS、NaïveProxy、ShadowTLS、Shadowsocks / SS2022、Mieru 等开箱即用模板；支持按服务器端口范围自动分配入站端口、同端口 TCP/UDP 共存、入站分享端口覆盖及 **Agent 原生 TCP SNI 443 端口复用**（多协议与面板 HTTPS 共用 443，支持通配符 SNI、默认回落与热更新）
 - **证书自动管理**：支持自签证书、本地证书文件，或由 sing-box 自动申请与续期（ACME HTTP / Cloudflare / 阿里云 DNS 验证）
 - **灵活中转与流量转发**：支持 TCP / UDP 端口转发、加密隧道转发、多跳链路（如 前置 → IX → 落地）与**多入口 DNS 自动切换**（Cloudflare A 记录健康探测与故障切换），内置 GOST / realm / nftables 转发引擎，支持入站白名单、Proxy Protocol 透传真实 IP、中转与转发规则双向同步及按规则上下行统计

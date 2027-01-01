@@ -581,6 +581,13 @@ func (r *Repository) UpdateForward(id int64, name string, tunnelID int64, remote
 		}).Error
 }
 
+// UpdateForwardTarget only changes the managed destination. The other
+// settings, including the pause state, belong to the forward.
+func (r *Repository) UpdateForwardTarget(id int64, addr string, now int64) error {
+	return r.db.Model(&model.Forward{}).Where("id = ?", id).
+		Updates(map[string]any{"remote_addr": addr, "updated_time": now}).Error
+}
+
 func (r *Repository) UpdateForwardOrder(forwardID int64, inx int, now int64) {
 	if r == nil || r.db == nil {
 		return
@@ -854,7 +861,7 @@ func (r *Repository) BatchUpdateForwardStatus(ids []int64, status int) (int, int
 	f := 0
 	now := time.Now().UnixMilli()
 	for _, id := range ids {
-		if err := r.db.Model(&model.Forward{}).Where("id = ?", id).Updates(map[string]interface{}{"status": status, "updated_time": now}).Error; err != nil {
+		if err := r.db.Model(&model.Forward{}).Where("id = ?", id).Updates(map[string]interface{}{"status": status, "quota_paused": false, "updated_time": now}).Error; err != nil {
 			f++
 		} else {
 			s++
@@ -1082,7 +1089,7 @@ func advanceByMonths(timestamp int64, months int) int64 {
 var nodeProfileColumns = map[string]bool{
 	"group_name": true, "public_note": true, "price": true, "currency": true,
 	"renewal_cycle": true, "expiry_time": true, "expiry_reminder_dismissed": true,
-	"traffic_quota_gb": true, "traffic_calc": true, "traffic_reset_day": true,
+	"traffic_guard": true, "traffic_paused": true, "traffic_guard_error": true, "traffic_quota_gb": true, "traffic_calc": true, "traffic_reset_day": true,
 	"traffic_adjust_up": true, "traffic_adjust_down": true, "traffic_adjust_period": true,
 	"updated_time": true,
 }
@@ -1111,4 +1118,11 @@ func (r *Repository) ListNodeTrafficPlans() ([]model.Node, error) {
 	err := r.db.Select("id", "traffic_quota_gb", "traffic_calc", "traffic_reset_day",
 		"traffic_adjust_up", "traffic_adjust_down", "traffic_adjust_period").Find(&nodes).Error
 	return nodes, err
+}
+
+func (r *Repository) ListTrafficGuardNodes() ([]model.Node, error) {
+	var rows []model.Node
+	err := r.db.Select("id", "traffic_guard", "traffic_paused", "traffic_guard_error", "traffic_quota_gb", "traffic_calc", "traffic_reset_day", "traffic_adjust_up", "traffic_adjust_down", "traffic_adjust_period").
+		Where("is_remote = 0 AND (forward_mode IS NULL OR forward_mode <> ?) AND (traffic_guard = ? OR traffic_paused = ? OR traffic_guard_error <> '')", "nftables", true, true).Find(&rows).Error
+	return rows, err
 }

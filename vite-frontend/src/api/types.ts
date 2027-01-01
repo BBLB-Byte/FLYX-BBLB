@@ -1,6 +1,10 @@
 import type { NodeNotifyEvents } from "@/utils/notification-events";
 
 export interface NodeApiItem {
+  trafficGuard?: boolean;
+  trafficPaused?: boolean;
+  trafficGuardError?: string;
+  extraIPs?: string;
   id: number;
   name: string;
   status: number;
@@ -234,6 +238,7 @@ export interface NodeMutationPayload {
   price?: number;
   currency?: string;
   trafficQuotaGb?: number;
+  trafficGuard?: boolean;
   trafficCalc?: string;
   trafficResetDay?: number;
   /** Sets this period's traffic to what the provider shows (GB). */
@@ -760,6 +765,7 @@ export interface NodeRoute {
 
 export interface InboundApiItem {
   /** Local egress address family, independent of the inbound listener. */
+  outboundBindIp?: string;
   outboundIpStrategy?:
     | "auto"
     | "ipv4_only"
@@ -826,6 +832,7 @@ export interface InboundApiItem {
 }
 
 export interface InboundMutationPayload {
+  outboundBindIp?: string;
   outboundIpStrategy?:
     | "auto"
     | "ipv4_only"

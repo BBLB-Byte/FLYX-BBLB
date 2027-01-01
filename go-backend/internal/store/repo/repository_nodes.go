@@ -142,6 +142,9 @@ func (r *Repository) ListNodes() ([]map[string]interface{}, error) {
 			"price":                   n.Price,
 			"currency":                n.Currency,
 			"trafficQuotaGb":          n.TrafficQuotaGB,
+			"trafficGuard":            n.TrafficGuard,
+			"trafficPaused":           n.TrafficPaused,
+			"trafficGuardError":       n.TrafficGuardError,
 			"trafficCalc":             n.TrafficCalc,
 			"trafficResetDay":         n.TrafficResetDay,
 		})

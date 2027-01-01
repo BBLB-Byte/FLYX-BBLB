@@ -6,7 +6,7 @@ import { t, useI18n } from "@/i18n";
 import { getConnectionStatusMeta } from "@/pages/node/display";
 import { formatFlow, formatSpeed, formatUptime } from "@/pages/node/format";
 import { getNodeExpiryMeta, SortableItem } from "@/pages/node/helpers";
-import { type NodeRowActions } from "@/pages/node/node-row";
+import { TrafficGuardBadge, type NodeRowActions } from "@/pages/node/node-row";
 import { nodeRegionFlag } from "@/pages/node/region";
 import { type Node, type RemoteUsageNode } from "@/pages/node/types";
 import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
@@ -112,6 +112,7 @@ export function nodeNeedsAttention(
   }
   const quota = getNodeQuotaUsage(node, month);
 
+  if (node.trafficGuardError || node.trafficPaused) return true;
   if (quota && quota.pct >= 90) return true;
 
   return false;
@@ -280,6 +281,7 @@ const NodeCardBody = memo(function NodeCardBody({
             role="presentation"
             onClick={(e) => e.stopPropagation()}
           >
+            <TrafficGuardBadge node={node} />
             {node.group?.trim() && (
               <span className="max-w-[6.5rem] truncate rounded-md bg-default-100 px-1.5 py-0.5 text-[11px] text-default-600">
                 {node.group.trim()}
@@ -568,6 +570,7 @@ export function NodeTable({
                     <span className="truncate font-medium text-foreground">
                       {withRegionFlag(node)}
                     </span>
+                    <TrafficGuardBadge node={node} />
                     {showExpiry && (
                       <Chip color={expiryMeta.tone} size="sm" variant="flat">
                         {expiryMeta.label}

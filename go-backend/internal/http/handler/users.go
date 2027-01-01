@@ -110,11 +110,11 @@ func (h *Handler) checkUserForwardQuotaForResume(userID int64, roleID int, tunne
 }
 
 // pauseUserActiveForwards pauses all active forwards belonging to userID.
-func (h *Handler) pauseUserActiveForwards(userID int64) {
+func (h *Handler) pauseUserActiveForwards(userID int64, quota bool) {
 	if h == nil || h.repo == nil || userID <= 0 {
 		return
 	}
-	forwards, err := h.repo.ListForwardsByUserAndStatus(userID, 1)
+	forwards, err := h.repo.ListUserForwardsForQuota(userID, 1)
 	if err != nil {
 		log.Printf("pause user forwards list failed user_id=%d err=%v", userID, err)
 		return
@@ -125,7 +125,7 @@ func (h *Handler) pauseUserActiveForwards(userID int64) {
 		if err := h.controlForwardServices(f, "PauseService", false); err != nil {
 			log.Printf("pause user forward service failed user_id=%d forward_id=%d err=%v", userID, f.ID, err)
 		}
-		if err := h.repo.UpdateForwardStatus(f.ID, 0, now); err != nil {
+		if err := h.repo.SetForwardPauseState(f.ID, 0, quota, now); err != nil {
 			log.Printf("pause user forward db update failed user_id=%d forward_id=%d err=%v", userID, f.ID, err)
 		}
 	}
@@ -167,7 +167,7 @@ func (h *Handler) resumeUserPausedForwards(userID int64) {
 	if isUserForwardExpired(u, nowMs) || isUserForwardFlowExceeded(u) {
 		return
 	}
-	forwards, err := h.repo.ListForwardsByUserAndStatus(userID, 0)
+	forwards, err := h.repo.ListUserForwardsForQuota(userID, 0)
 	if err != nil {
 		log.Printf("resume user forwards list failed user_id=%d err=%v", userID, err)
 		return
@@ -203,7 +203,7 @@ func (h *Handler) enforceUserForwardFlowLimit(userID int64) {
 	if err != nil || u == nil || !isUserForwardFlowExceeded(u) {
 		return
 	}
-	h.pauseUserActiveForwards(userID)
+	h.pauseUserActiveForwards(userID, true)
 }
 
 func (h *Handler) pauseExpiredUsersForwards(nowMs int64) {
@@ -217,7 +217,7 @@ func (h *Handler) pauseExpiredUsersForwards(nowMs int64) {
 	}
 	for _, uid := range userIDs {
 		h.quotaControlMu.Lock()
-		h.pauseUserActiveForwards(uid)
+		h.pauseUserActiveForwards(uid, false)
 		h.quotaControlMu.Unlock()
 	}
 }
@@ -539,7 +539,7 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 	if err == nil && updated != nil {
 		if updated.Status == 0 || isUserForwardExpired(updated, now) || isUserForwardFlowExceeded(updated) {
 			h.quotaControlMu.Lock()
-			h.pauseUserActiveForwards(updated.ID)
+			h.pauseUserActiveForwards(updated.ID, isUserForwardFlowExceeded(updated))
 			h.quotaControlMu.Unlock()
 		}
 	}

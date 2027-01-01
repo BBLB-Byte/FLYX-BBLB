@@ -191,3 +191,62 @@ func (h *Handler) refreshRelayKernel(inboundID int64, credentialsChanged bool) {
 		}
 	}
 }
+
+// Addresses appear in both dial targets and source allowlists. Rebuild each
+// affected kernel once, including the separate mux rules for shared ports.
+func (h *Handler) refreshNodeAddresses(nodeID int64) []string {
+	rows, err := h.repo.ListNodeInbounds()
+	if err != nil {
+		return []string{err.Error()}
+	}
+	var warnings []string
+	byID := make(map[int64]model.NodeInbound, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+		if row.NodeID == nodeID && !isExternalInbound(&row) && isWildcardListen(row.Listen) {
+			warnings = append(warnings, h.retargetRelays(&row)...)
+		}
+	}
+	kernels := map[int64]string{}
+	muxes := map[int64]bool{}
+	whitelist := func(row model.NodeInbound) {
+		if row.RelayWhitelist == 1 && !isExternalInbound(&row) {
+			kernels[row.KernelID] = row.Name
+			if row.MuxPort > 0 {
+				muxes[row.NodeID] = true
+			}
+		}
+	}
+	for _, row := range rows {
+		for _, id := range outboundTargets(row) {
+			target, ok := byID[id]
+			if !ok {
+				continue
+			}
+			if target.NodeID == nodeID && row.NodeID != nodeID && !isExternalInbound(&row) {
+				kernels[row.KernelID] = row.Name
+			}
+			if row.NodeID == nodeID {
+				whitelist(target)
+			}
+		}
+	}
+	ids, err := h.repo.RelayDialerInbounds(nodeID)
+	if err != nil {
+		warnings = append(warnings, err.Error())
+	}
+	for _, id := range ids {
+		whitelist(byID[id])
+	}
+	for id, name := range kernels {
+		if err := h.applyKernel(id, false); err != nil {
+			warnings = append(warnings, name+" 关联配置下发失败: "+err.Error())
+		}
+	}
+	for id := range muxes {
+		if err := h.syncNodePortMuxIfEnabled(id); err != nil {
+			warnings = append(warnings, "端口复用白名单下发失败: "+err.Error())
+		}
+	}
+	return warnings
+}

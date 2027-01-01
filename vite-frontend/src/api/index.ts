@@ -1424,6 +1424,7 @@ export const updateInboundSplit = (data: {
   outboundId: number;
   splitRules: SplitRule[];
   defaultBlock?: boolean;
+  outboundBindIp?: string;
   outboundIpStrategy?:
     | "auto"
     | "ipv4_only"

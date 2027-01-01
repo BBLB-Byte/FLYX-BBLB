@@ -48,6 +48,8 @@ Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distributi
 
 ## ✨ Key Features
 
+**3.12.3** adds optional server quota protection with automatic recovery after reset. It is off by default and requires Agent 3.12.3 or later. Xray and sing-box inbounds can bind direct traffic to a specific source IP. Server address changes also update managed relays and allowlists. See the [changelog](doc/changelog.md).
+
 - **Multi-Kernel Deployment & Port 443 SNI Multiplexing**: Install and manage **Xray**, **sing-box**, **Snell v4 / v5 / v6**, and **Mieru (`mita`)** per server (two-column kernel cards, one-click dark terminal logs & restart, segmented agent install modal) with one-click presets for VLESS Reality (post-quantum & `xver`), VLESS XHTTP, Hysteria2 (port hopping / Salamander obfs), TUIC, AnyTLS, NaïveProxy, ShadowTLS, Shadowsocks / SS2022, and Mieru. Supports server-range auto port allocation, TCP/UDP L4 port sharing, custom share port overrides, and **agent-native TCP SNI port 443 multiplexing** (share port 443 across multiple proxy protocols and panel HTTPS with wildcard SNI, fallback, and zero-downtime hot reload).
 - **Automated TLS Certificates**: Supports self-signed certs, existing server certs, or automatic ACME issuance & renewal via sing-box (HTTP, Cloudflare, and Aliyun DNS).
 - **Flexible Relay & Traffic Forwarding**: TCP / UDP port forwarding, encrypted tunnels, multi-hop chains, and **multi-entrance DNS auto-failover** (Cloudflare A-record health probing & automatic failover) powered by GOST, realm, and nftables with real client IP passthrough, inbound allowlists, bidirectional relay/rule rename sync, and per-rule traffic accounting.

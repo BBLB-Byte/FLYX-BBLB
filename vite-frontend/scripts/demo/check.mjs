@@ -102,6 +102,9 @@ async function visit(role, route) {
   const state = await evaluate(`({ hash: location.hash, text: document.body.innerText.length })`);
   if (!state.hash.startsWith(`#/${route}`)) problems.push(`${current}: ended up at ${state.hash} (signed out?)`);
   else if (state.text < 40) problems.push(`${current}: blank page`);
+  if (role === "admin" && route === "inbound" && !(await evaluate('document.body.innerText.includes("203.0.113.21")'))) {
+    problems.push(`${current}: missing demo outbound IP`);
+  }
 }
 
 current = "admin (first load)";

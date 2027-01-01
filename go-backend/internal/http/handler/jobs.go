@@ -25,9 +25,10 @@ func (h *Handler) StartBackgroundJobs() {
 	h.jobsCancel = cancel
 	h.jobsCtx = ctx
 	h.jobsStarted = true
-	h.jobsWG.Add(16)
+	h.jobsWG.Add(17)
 	h.jobsMu.Unlock()
 
+	go h.runTrafficGuards(ctx)
 	go h.runDailyMaintenanceLoop(ctx)
 	go h.runNodeRenewalCycleLoop(ctx)
 	go h.runMetricsIngestion(ctx)
@@ -222,14 +223,23 @@ func (h *Handler) runResetAndExpiryJob(now time.Time) {
 }
 
 func (h *Handler) resetMonthlyFlow(now time.Time) {
-	resetUsers, err := h.repo.RollMonthlyFlowsWithResetUsers(now)
-	if err != nil {
+	if err := h.repo.RollMonthlyFlows(now); err != nil {
 		log.Printf("monthly flow reset failed: %v", err)
 		return
 	}
-	for _, uid := range resetUsers {
+	users, err := h.repo.ListUsersWithQuotaPausedForwards()
+	if err != nil {
+		log.Printf("list quota-paused forwards failed: %v", err)
+		return
+	}
+	for i := range users {
+		if isUserForwardFlowExceeded(&users[i]) {
+			continue
+		}
+		// Recheck eligibility under the same lock as manual control. An
+		// offline forward retains its marker for the next maintenance run.
 		h.quotaControlMu.Lock()
-		h.resumeUserPausedForwards(uid)
+		h.resumeUserPausedForwards(users[i].ID)
 		h.quotaControlMu.Unlock()
 	}
 }

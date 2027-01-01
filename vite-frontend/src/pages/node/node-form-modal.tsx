@@ -1,5 +1,6 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
+import { t } from "@/i18n";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Textarea } from "@/shadcn-bridge/heroui/input";
@@ -282,6 +283,16 @@ export function NodeFormModal({
                   }
                 />
               </div>
+              {form.forwardMode === "agent" && (
+                <SwitchTile
+                  help={t(
+                    "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 3.12.3 及以上，用量上报有延迟。",
+                  )}
+                  isSelected={form.trafficGuard}
+                  label={t("超额自动暂停")}
+                  onChange={(value) => set("trafficGuard", value)}
+                />
+              )}
               {form.id && (
                 <details className="group rounded-xl border border-divider px-3.5 py-2.5 [&_summary::-webkit-details-marker]:hidden">
                   <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm">
@@ -428,7 +439,13 @@ export function NodeFormModal({
                       }`}
                       role="radio"
                       type="button"
-                      onClick={() => set("forwardMode", key)}
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          forwardMode: key,
+                          trafficGuard: key === "agent" && prev.trafficGuard,
+                        }))
+                      }
                     >
                       <p className="text-sm font-medium">{label}</p>
                       <p className="text-xs text-default-500">{help}</p>

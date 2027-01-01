@@ -268,6 +268,7 @@ func (r *Repository) SaveNodeInbound(in *model.NodeInbound) error {
 		"subscription_rate":     in.SubscriptionRate,
 		"rate_down_mbps":        in.RateDownMbps,
 		"outbound_ip_strategy":  in.OutboundIPStrategy,
+		"outbound_bind_ip":      in.OutboundBindIP,
 		"updated_time":          in.UpdatedTime,
 	}).Error
 }
@@ -761,4 +762,16 @@ func (r *Repository) SetNodeNftError(nodeID int64, msg string) (bool, error) {
 	res := r.db.Model(&model.Node{}).Where("id = ? AND nft_error <> ?", nodeID, msg).
 		Update("nft_error", msg)
 	return res.RowsAffected > 0, res.Error
+}
+
+// RelayDialerInbounds returns landings that admit this node's source addresses.
+func (r *Repository) RelayDialerInbounds(nodeID int64) ([]int64, error) {
+	var ids []int64
+	err := r.db.Model(&model.NodeInboundRelay{}).
+		Joins("JOIN forward f ON f.id = node_inbound_relay.forward_id").
+		Joins("JOIN tunnel t ON t.id = f.tunnel_id").
+		Joins("JOIN chain_tunnel c ON c.tunnel_id = t.id").
+		Where("c.node_id = ? AND ((t.type = 1 AND c.chain_type = ?) OR (t.type = 2 AND c.chain_type = ?))", nodeID, "1", "3").
+		Distinct("node_inbound_relay.inbound_id").Pluck("node_inbound_relay.inbound_id", &ids).Error
+	return ids, err
 }

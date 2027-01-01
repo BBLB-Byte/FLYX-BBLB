@@ -131,6 +131,7 @@ type inboundView struct {
 	// RateUpMbps / RateDownMbps: the inbound's speed limits, 0 = none.
 	RateUpMbps         int      `json:"rateUpMbps"`
 	RateDownMbps       int      `json:"rateDownMbps"`
+	OutboundBindIP     string   `json:"outboundBindIp"`
 	OutboundIPStrategy string   `json:"outboundIpStrategy"`
 	Tags               []string `json:"tags"`
 }
@@ -148,6 +149,7 @@ type kernelSecurityView struct {
 
 type inboundRequest struct {
 	SubscriptionRate    *float64           `json:"subscriptionRate,omitempty"`
+	OutboundBindIP      *string            `json:"outboundBindIp"`
 	OutboundIPStrategy  *string            `json:"outboundIpStrategy"`
 	ID                  int64              `json:"id"`
 	NodeID              int64              `json:"nodeId"`
@@ -181,7 +183,7 @@ type inboundRequest struct {
 
 func inboundFromModel(row model.NodeInbound) (kernel.Inbound, error) {
 	in := kernel.Inbound{ID: row.ID, Protocol: row.Protocol, Listen: row.Listen, Port: row.Port,
-		AcceptProxyProtocol: row.AcceptProxyProtocol == 1, OutboundIPStrategy: row.OutboundIPStrategy}
+		AcceptProxyProtocol: row.AcceptProxyProtocol == 1, OutboundBindIP: row.OutboundBindIP, OutboundIPStrategy: row.OutboundIPStrategy}
 	if err := unmarshalOptional(row.Settings, &in.Settings); err != nil {
 		return in, fmt.Errorf("入站 %d settings 损坏: %v", row.ID, err)
 	}
@@ -225,6 +227,7 @@ func applyInboundToModel(in kernel.Inbound, row *model.NodeInbound) error {
 	row.Security = string(security)
 	row.Extra = string(in.Extra)
 	row.OutboundIPStrategy = in.OutboundIPStrategy
+	row.OutboundBindIP = in.OutboundBindIP
 	return nil
 }
 
@@ -633,6 +636,7 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 			RateUpMbps:         row.RateUpMbps,
 			RateDownMbps:       row.RateDownMbps,
 			SubscriptionRate:   row.SubscriptionRate,
+			OutboundBindIP:     row.OutboundBindIP,
 			OutboundIPStrategy: row.OutboundIPStrategy,
 			Tags:               splitTags(row.Tags),
 		}
@@ -794,6 +798,7 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	}
 
 	in := kernel.Inbound{
+		OutboundBindIP:     row.OutboundBindIP,
 		OutboundIPStrategy: row.OutboundIPStrategy,
 		ID:                 row.ID,
 		Protocol:           req.Protocol,
@@ -806,10 +811,13 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 
 		AcceptProxyProtocol: req.AcceptProxyProtocol,
 	}
+	if req.OutboundBindIP != nil {
+		in.OutboundBindIP = strings.TrimSpace(*req.OutboundBindIP)
+	}
 	if req.OutboundIPStrategy != nil {
 		in.OutboundIPStrategy = *req.OutboundIPStrategy
 	}
-	if err := validateOutboundIPVersion(k.KernelType, k.Version, in.OutboundIPStrategy); err != nil {
+	if err := validateOutboundBinding(k.KernelType, k.Version, in.OutboundIPStrategy, in.OutboundBindIP); err != nil {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
@@ -891,9 +899,28 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
+	addressChanged := update && (row.Listen != in.Listen || row.Port != in.Port)
 	if err := applyInboundToModel(in, &row); err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
+	}
+	if addressChanged && isLoopbackListen(row.Listen) {
+		// A remote exit cannot dial a local-only listener. Reject this before
+		// saving so the managed forward never keeps a stale destination.
+		relays, err := h.repo.ListInboundRelays(row.ID)
+		if err != nil {
+			response.WriteJSON(w, response.Err(-2, err.Error()))
+			return
+		}
+		for _, rel := range relays {
+			if rel.Managed != 1 || !rel.ForwardExists {
+				continue
+			}
+			if _, err := h.relayTarget(&row, &tunnelRecord{ID: rel.TunnelID, Type: rel.TunnelType}); err != nil {
+				response.WriteJSON(w, response.ErrDefault(err.Error()))
+				return
+			}
+		}
 	}
 	if willMux {
 		if row.MuxPort <= 0 || row.MuxPort == in.Port || row.MuxPort == in.Settings.BackendPort {
@@ -938,6 +965,9 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	var warnings []string
 	if update && prevAcceptProxy != row.AcceptProxyProtocol {
 		warnings = h.syncRelayProxyProtocol(row)
+	}
+	if addressChanged {
+		warnings = append(warnings, h.retargetRelays(&row)...)
 	}
 	if err := h.applyKernel(k.ID, false); err != nil {
 		warnings = append([]string{"下发到服务器失败: " + err.Error()}, warnings...)
@@ -1658,7 +1688,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 		if row.Enabled != 1 {
 			continue
 		}
-		if err := validateOutboundIPVersion(k.KernelType, k.Version, row.OutboundIPStrategy); err != nil {
+		if err := validateOutboundBinding(k.KernelType, k.Version, row.OutboundIPStrategy, row.OutboundBindIP); err != nil {
 			return nil, "", err
 		}
 		in, err := inboundFromModel(row)
@@ -1928,7 +1958,7 @@ func (h *Handler) checkKernelVersionFits(kernelID int64, kernelType, version str
 		return err
 	}
 	for _, row := range rows {
-		if err := validateOutboundIPVersion(kernelType, version, row.OutboundIPStrategy); err != nil {
+		if err := validateOutboundBinding(kernelType, version, row.OutboundIPStrategy, row.OutboundBindIP); err != nil {
 			return fmt.Errorf("入站 %s：%v", row.Name, err)
 		}
 		in, err := inboundFromModel(row)

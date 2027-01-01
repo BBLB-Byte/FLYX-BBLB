@@ -112,23 +112,35 @@ function renderBadges(item: InboundApiItem, kernelBad: boolean, maxTags = 3) {
   return (
     <>
       <TagChips max={maxTags} tags={item.tags} />
-      {item.outboundIpStrategy && item.outboundIpStrategy !== "auto" && (
+      {item.outboundBindIp && (
         <Chip
-          className="shrink-0 whitespace-nowrap"
+          className="max-w-48 truncate"
           color="primary"
           size="sm"
           variant="flat"
         >
-          {
-            {
-              ipv4_only: t("IPv4 出站"),
-              ipv6_only: t("IPv6 出站"),
-              prefer_ipv4: t("优先 IPv4"),
-              prefer_ipv6: t("优先 IPv6"),
-            }[item.outboundIpStrategy]
-          }
+          {t("出口 {ip}", { ip: item.outboundBindIp })}
         </Chip>
       )}
+      {!item.outboundBindIp &&
+        item.outboundIpStrategy &&
+        item.outboundIpStrategy !== "auto" && (
+          <Chip
+            className="shrink-0 whitespace-nowrap"
+            color="primary"
+            size="sm"
+            variant="flat"
+          >
+            {
+              {
+                ipv4_only: t("IPv4 出站"),
+                ipv6_only: t("IPv6 出站"),
+                prefer_ipv4: t("优先 IPv4"),
+                prefer_ipv6: t("优先 IPv6"),
+              }[item.outboundIpStrategy]
+            }
+          </Chip>
+        )}
       {item.outboundId > 0 && (
         <Chip
           className="shrink-0 whitespace-nowrap"

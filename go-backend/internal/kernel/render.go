@@ -76,7 +76,7 @@ func Render(kernelType string, inbounds []Inbound) (Rendered, error) {
 func RenderWith(kernelType string, inbounds []Inbound, opts RenderOptions) (Rendered, error) {
 	sorted := make([]Inbound, 0, len(inbounds))
 	for _, in := range inbounds {
-		if err := ValidateOutboundIPExtra(kernelType, in.OutboundIPStrategy, in.Extra); err != nil {
+		if err := ValidateOutboundIPExtra(kernelType, in.OutboundIPStrategy, in.Extra, in.OutboundBindIP); err != nil {
 			return Rendered{}, err
 		}
 		if err := in.validateSSSubscriptionUsers(kernelType); err != nil {

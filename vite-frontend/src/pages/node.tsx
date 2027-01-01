@@ -232,6 +232,7 @@ export default function NodePage({
     price: "",
     currency: "",
     trafficQuotaGb: "",
+    trafficGuard: false,
     trafficCalc: "",
     trafficResetDay: "",
     correctUpGb: "",
@@ -696,6 +697,9 @@ export default function NodePage({
     if (form.price.trim() && !(Number(form.price) >= 0)) {
       newErrors.price = "请填写数字";
     }
+    if (form.trafficGuard && !(Number(form.trafficQuotaGb) > 0)) {
+      newErrors.trafficQuotaGb = tr("开启超额自动暂停前请填写每月额度");
+    }
     const resetDay = Number(form.trafficResetDay || 1);
 
     if (!(resetDay >= 1 && resetDay <= 31)) {
@@ -803,6 +807,7 @@ export default function NodePage({
       statusVisible: node.statusVisible !== false,
       price: node.price ? String(node.price) : "",
       currency: node.currency || "",
+      trafficGuard: Boolean(node.trafficGuard),
       trafficQuotaGb: node.trafficQuotaGb ? String(node.trafficQuotaGb) : "",
       trafficCalc: node.trafficCalc || "",
       trafficResetDay:
@@ -1152,8 +1157,10 @@ export default function NodePage({
       const res = await apiCall(data);
 
       if (res.code === 0) {
-        toast.success(isEdit ? "更新成功" : "创建成功");
+        if (res.msg?.startsWith("已保存，但")) toast.error(res.msg);
+        else toast.success(isEdit ? "更新成功" : "创建成功");
         if (correction || isEdit) void loadMonthTraffic();
+        if (isEdit) void loadNodes({ silent: true });
         setDialogVisible(false);
 
         if (isEdit) {
@@ -1174,6 +1181,7 @@ export default function NodePage({
                     price: Number(form.price) || 0,
                     currency: form.currency,
                     trafficQuotaGb: Number(form.trafficQuotaGb) || 0,
+                    trafficGuard: form.trafficGuard,
                     trafficCalc: form.trafficCalc,
                     trafficResetDay: Number(form.trafficResetDay) || 0,
                     serverIp:
@@ -1186,6 +1194,7 @@ export default function NodePage({
                     port: form.port,
                     tcpListenAddr: form.tcpListenAddr,
                     udpListenAddr: form.udpListenAddr,
+                    extraIPs: form.extraIPs,
                     interfaceName: form.interfaceName,
                     forwardMode: form.forwardMode,
                     sshConfig,
@@ -1226,6 +1235,7 @@ export default function NodePage({
       price: "",
       currency: "",
       trafficQuotaGb: "",
+      trafficGuard: false,
       trafficCalc: "",
       trafficResetDay: "",
       correctUpGb: "",

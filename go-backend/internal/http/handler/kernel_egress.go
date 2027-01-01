@@ -2,6 +2,7 @@ package handler
 
 import (
 	"fmt"
+
 	"go-backend/internal/kernel"
 )
 
@@ -17,4 +18,12 @@ func validateOutboundIPVersion(kernelType, version, strategy string) error {
 		return fmt.Errorf("优先 IP 自动回退需要 Xray 25.6.8 及以上，服务器安装的是 %s", version)
 	}
 	return nil
+}
+
+func validateOutboundBinding(kernelType, version, strategy, bind string) error {
+	effective, err := kernel.DirectIPPolicy(kernelType, strategy, bind)
+	if err != nil {
+		return err
+	}
+	return validateOutboundIPVersion(kernelType, version, effective)
 }

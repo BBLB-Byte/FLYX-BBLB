@@ -3,6 +3,23 @@
  * Supports `{var}` placeholder interpolation via `t(key, vars)`.
  */
 export const EN_DICT: Record<string, string> = {
+  开启超额自动暂停前请填写每月额度:
+    "Enter a monthly quota before enabling automatic pause.",
+  超额自动暂停: "Pause at quota",
+  服务器流量保护: "Server traffic protection",
+  "超额暂停、解除保护或下发失败时提醒":
+    "Notify when the server pauses, resumes, or fails to sync.",
+  流量保护待同步: "Quota sync pending",
+  超额已暂停: "Paused at quota",
+  "直连出口 IP": "Direct outbound IP",
+  "请选择自动或与出口 IP 匹配的单栈策略":
+    "Choose Auto or the IP family of the source address.",
+  留空使用系统默认出口: "Leave blank for the system default",
+  "出口 {ip}": "Exit {ip}",
+  "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 3.12.3 及以上，用量上报有延迟。":
+    "Pause local forwards and nodes at the quota and resume when usage drops below it. Usage reports can lag. Requires Agent 3.12.3 or later.",
+  "仅用于此节点的直连流量。请填写服务器网卡已有的 IP，链式代理的下一跳不受影响。":
+    "Use an IP assigned to this server for direct traffic. The next hop in a proxy chain is unaffected.",
   入口自动切换: "Entry Failover",
   入口域名: "Entry hostname",
   "TCP 探测端口": "TCP probe port",

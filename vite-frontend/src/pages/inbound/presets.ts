@@ -156,6 +156,7 @@ export interface InboundForm {
   rateDownMbps: string;
   /** Chained outbound inbound id; "" leaves directly. */
   outboundId: string;
+  outboundBindIp: string;
   outboundIpStrategy:
     | "auto"
     | "ipv4_only"
@@ -438,6 +439,7 @@ export function emptyForm(
     rateUpMbps: "",
     rateDownMbps: "",
     outboundId: "",
+    outboundBindIp: "",
     outboundIpStrategy: "auto",
     splitRules: [],
     enabled: true,
@@ -564,6 +566,7 @@ export function formFromItem(item: InboundApiItem): InboundForm {
     rateUpMbps: item.rateUpMbps ? String(item.rateUpMbps) : "",
     rateDownMbps: item.rateDownMbps ? String(item.rateDownMbps) : "",
     outboundId: item.outboundId ? String(item.outboundId) : "",
+    outboundBindIp: item.outboundBindIp || "",
     outboundIpStrategy: item.outboundIpStrategy || "auto",
     splitRules: splitFormFromItem(item),
     enabled: item.enabled,
@@ -777,6 +780,7 @@ export function toPayload(form: InboundForm): InboundMutationPayload {
     rateUpMbps: rateMbps(form.rateUpMbps),
     rateDownMbps: rateMbps(form.rateDownMbps),
     outboundId: Number(form.outboundId) || 0,
+    outboundBindIp: form.outboundBindIp.trim(),
     outboundIpStrategy: form.outboundIpStrategy,
     splitRules: splitPayload(form.splitRules),
     enabled: form.enabled,

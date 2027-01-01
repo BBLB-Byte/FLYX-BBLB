@@ -174,6 +174,18 @@ async function answer(config: InternalAxiosRequestConfig) {
     return { code: 0, msg: "", data: { enabled: false }, ts: Date.now() };
   }
 
+  if (bare === "node/update" || bare === "node/create") {
+    const node = JSON.parse(key || "{}");
+
+    if (node.trafficGuard && !(node.trafficQuotaGb > 0)) {
+      return {
+        code: -1,
+        msg: t("开启超额自动暂停前请填写每月额度"),
+        ts: Date.now(),
+      };
+    }
+  }
+
   if (bare === "node/install") {
     const addr = "panel.demo.flyx.dev:6365";
     const secret = "demo8f2c4a9e1b7d3f6a0c5e2b8d4f1a";

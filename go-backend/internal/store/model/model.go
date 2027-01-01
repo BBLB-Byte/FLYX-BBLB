@@ -48,6 +48,7 @@ type Forward struct {
 	CreatedTime          int64         `gorm:"column:created_time;not null"`
 	UpdatedTime          int64         `gorm:"column:updated_time;not null"`
 	Status               int           `gorm:"not null"`
+	QuotaPaused          bool          `gorm:"column:quota_paused;not null;default:false"`
 	Inx                  int           `gorm:"not null;default:0"`
 	SpeedID              sql.NullInt64 `gorm:"column:speed_id"`
 	MaxConn              int           `gorm:"column:max_conn;not null;default:0"`
@@ -131,9 +132,12 @@ type Node struct {
 	// The node's traffic plan: TrafficQuotaGB a month (0 = no quota),
 	// counted per TrafficCalc (TrafficCalc* constants), the period starting
 	// on TrafficResetDay (1-31; a short month resets on its last day).
-	TrafficQuotaGB  int64  `gorm:"column:traffic_quota_gb;not null;default:0"`
-	TrafficCalc     string `gorm:"column:traffic_calc;type:varchar(10);not null;default:''"`
-	TrafficResetDay int    `gorm:"column:traffic_reset_day;not null;default:0"`
+	TrafficGuard      bool   `gorm:"column:traffic_guard;not null;default:false"`
+	TrafficPaused     bool   `gorm:"column:traffic_paused;not null;default:false"`
+	TrafficGuardError string `gorm:"column:traffic_guard_error;type:text;not null;default:''"`
+	TrafficQuotaGB    int64  `gorm:"column:traffic_quota_gb;not null;default:0"`
+	TrafficCalc       string `gorm:"column:traffic_calc;type:varchar(10);not null;default:''"`
+	TrafficResetDay   int    `gorm:"column:traffic_reset_day;not null;default:0"`
 	// Traffic correction: bytes added to the period starting at
 	// TrafficAdjustPeriod (ms), so the admin can set what was really used;
 	// it lapses when the next period starts.
@@ -655,6 +659,7 @@ type KernelBackup struct {
 
 type InboundBackup struct {
 	SubscriptionRate    *float64 `json:"subscriptionRate,omitempty"`
+	OutboundBindIP      string   `json:"outboundBindIp,omitempty"`
 	OutboundIPStrategy  string   `json:"outboundIpStrategy,omitempty"`
 	ID                  int64    `json:"id"`
 	KernelID            int64    `json:"kernelId"`
@@ -800,6 +805,7 @@ type NodeProfileBackup struct {
 	PublicNote      string  `json:"publicNote,omitempty"`
 	Price           float64 `json:"price,omitempty"`
 	Currency        string  `json:"currency,omitempty"`
+	TrafficGuard    bool    `json:"trafficGuard,omitempty"`
 	TrafficQuotaGB  int64   `json:"trafficQuotaGb,omitempty"`
 	TrafficCalc     string  `json:"trafficCalc,omitempty"`
 	TrafficResetDay int     `json:"trafficResetDay,omitempty"`
@@ -850,6 +856,7 @@ type ForwardBackup struct {
 	CreatedTime          int64                `json:"createdTime"`
 	UpdatedTime          int64                `json:"updatedTime"`
 	Status               int                  `json:"status"`
+	QuotaPaused          bool                 `json:"quotaPaused,omitempty"`
 	Inx                  int                  `json:"inx"`
 	SpeedID              *int64               `json:"speedId,omitempty"`
 	IPMaxConn            int                  `json:"ipMaxConn,omitempty"`
