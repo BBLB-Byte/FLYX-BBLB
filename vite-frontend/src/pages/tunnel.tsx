@@ -67,7 +67,7 @@ import {
   ToolbarSelect,
   ViewModeSwitch,
 } from "@/components/page-kit";
-import { GroupHeader, groupItems, useCollapsed } from "@/pages/inbound/group";
+import { GroupHeader, groupItems, useCollapsed } from "@/components/group";
 import {
   buildDiagnosisFallbackResult,
   type DiagnosisResult,
@@ -413,7 +413,7 @@ export default function TunnelPage({
   const handleEdit = (tunnel: Tunnel) => {
     setIsEdit(true);
 
-    // 直接使用列表数据，getAllTunnels 已经包含完整的节点信息
+    // 直接使用列表数据，getAllTunnels 已经包含完整的服务器信息
     setForm({
       id: tunnel.id,
       name: tunnel.name,
@@ -589,7 +589,7 @@ export default function TunnelPage({
       .filter((nodeId) => Number.isFinite(nodeId));
   };
 
-  // 更新某一跳的所有节点的协议
+  // 更新某一跳的所有服务器的协议
   const updateChainProtocol = (groupIndex: number, protocol: string) => {
     setForm((prev) => {
       const chainNodes = [...(prev.chainNodes || [])];
@@ -603,7 +603,7 @@ export default function TunnelPage({
     });
   };
 
-  // 更新某一跳的所有节点的策略
+  // 更新某一跳的所有服务器的策略
   const updateChainStrategy = (groupIndex: number, strategy: string) => {
     setForm((prev) => {
       const chainNodes = [...(prev.chainNodes || [])];
@@ -617,7 +617,7 @@ export default function TunnelPage({
     });
   };
 
-  // 更新某一跳的所有节点的连接IP
+  // 更新某一跳的所有服务器的连接IP
   const updateChainConnectIp = (groupIndex: number, connectIp: string) => {
     setForm((prev) => {
       const chainNodes = [...(prev.chainNodes || [])];
@@ -631,7 +631,7 @@ export default function TunnelPage({
     });
   };
 
-  // 获取所有转发链中已选择的节点ID列表
+  // 获取所有转发链中已选择的服务器ID列表
   const getSelectedChainNodeIds = (): number[] => {
     return (form.chainNodes || []).flatMap((group) =>
       group.map((node) => node.nodeId),
@@ -694,12 +694,12 @@ export default function TunnelPage({
 
     setSubmitLoading(true);
     try {
-      // 过滤掉占位节点（nodeId === -1 的节点）
+      // 过滤掉占位服务器（nodeId === -1 的服务器）
       const cleanedChainNodes = (form.chainNodes || [])
         .map((group) => group.filter((node) => node.nodeId !== -1))
         .filter((group) => group.length > 0); // 移除空组
 
-      // 过滤掉出口节点中的占位节点
+      // 过滤掉出口服务器中的占位服务器
       const cleanedOutNodeId = (form.outNodeId || []).filter(
         (node) => node.nodeId !== -1,
       );

@@ -247,7 +247,7 @@ export function InstallCommandModal({
                     )}
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-default-500">
-                    {t("开启后可执行内核参数调优，但容器将拥有宿主机高权限。")}
+                    {t("开启后可执行系统内核参数调优，但容器将拥有宿主机高权限。")}
                   </p>
                 </div>
               </div>
@@ -360,7 +360,7 @@ export function InstallCommandModal({
                   )}
                 </li>
                 <li>
-                  {t("Compose 文件包含节点密钥；开启服务器调优会写入")}{" "}
+                  {t("Compose 文件包含服务器密钥；开启服务器调优会写入")}{" "}
                   <code className={INLINE_CODE}>privileged: true</code>
                   {t("。")}
                 </li>

@@ -272,7 +272,7 @@ function hostSummary(node: Node): { short: string; full: string } | null {
     .join(" · ");
   const full = [
     os && `系统：${os}`,
-    node.hostKernel && `内核：${node.hostKernel}`,
+    node.hostKernel && `系统内核：${node.hostKernel}`,
     node.hostArch && `架构：${node.hostArch}`,
     node.hostCpuName && `CPU：${node.hostCpuName}`,
     virt && `虚拟化：${virt === "none" ? "无（物理机）" : virt}`,

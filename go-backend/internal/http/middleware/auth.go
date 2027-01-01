@@ -85,33 +85,7 @@ func JWT(opts AuthOptions) func(http.Handler) http.Handler {
 }
 
 func allowsNonAdmin(path string) bool {
-	switch path {
-	case "/api/v1/config/get",
-		"/api/v1/user/updatePassword",
-		"/api/v1/user/package",
-		"/api/v1/user/subscriptions",
-		"/api/v1/user/subscription/reset",
-		"/api/v1/user/subscription/traffic",
-		"/api/v1/tunnel/user/tunnel",
-		"/api/v1/forward/list",
-		"/api/v1/forward/create",
-		"/api/v1/forward/update",
-		"/api/v1/forward/delete",
-		"/api/v1/forward/force-delete",
-		"/api/v1/forward/pause",
-		"/api/v1/forward/resume",
-		"/api/v1/forward/diagnose",
-		"/api/v1/forward/diagnose/stream",
-		"/api/v1/forward/update-order",
-		"/api/v1/forward/batch-delete",
-		"/api/v1/forward/batch-pause",
-		"/api/v1/forward/batch-resume",
-		"/api/v1/forward/batch-redeploy",
-		"/api/v1/forward/batch-change-tunnel":
-		return true
-	default:
-		return false
-	}
+	return false
 }
 
 func allowsOptionalAuth(path string) bool {
@@ -121,8 +95,6 @@ func allowsOptionalAuth(path string) bool {
 func shouldSkip(path string) bool {
 	switch {
 	case strings.HasPrefix(path, "/flow/"):
-		return true
-	case strings.HasPrefix(path, "/api/v1/open_api/"):
 		return true
 	case strings.HasPrefix(path, "/api/v1/captcha/"):
 		return true
@@ -140,20 +112,6 @@ func shouldSkip(path string) bool {
 		return true
 	case path == "/api/v1/public/status/history" || path == "/api/v1/public/status/ping-history" ||
 		path == "/api/v1/public/status/theme-config":
-		return true
-	case path == "/api/v1/federation/connect":
-		return true
-	case path == "/api/v1/federation/tunnel/create":
-		return true
-	case path == "/api/v1/federation/runtime/reserve-port":
-		return true
-	case path == "/api/v1/federation/runtime/apply-role":
-		return true
-	case path == "/api/v1/federation/runtime/release-role":
-		return true
-	case path == "/api/v1/federation/runtime/diagnose":
-		return true
-	case path == "/api/v1/federation/runtime/command":
 		return true
 	default:
 		return false

@@ -246,6 +246,7 @@ export interface NodeMutationPayload {
   serverIp?: string;
   serverIpV4?: string;
   serverIpV6?: string;
+  serverHost?: string;
   extraIPs?: string;
   port?: string;
   tcpListenAddr?: string;

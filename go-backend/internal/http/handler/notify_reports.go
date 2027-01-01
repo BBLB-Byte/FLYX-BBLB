@@ -14,9 +14,8 @@ const (
 	notifyEventUserQuota   = "user_quota"
 	notifyEventDailyReport = "daily_report"
 
-	notifyConfigDailyHour     = "notify_daily_hour"
-	notifyConfigDailyLast     = "notify_daily_last"
-	notifyConfigDailySnapshot = "notify_daily_inbound_total"
+	notifyConfigDailyHour = "notify_daily_hour"
+	notifyConfigDailyLast = "notify_daily_last"
 
 	notifyFlowWarnRatio  = 0.9
 	notifyCheckInterval  = 10 * time.Minute
@@ -156,62 +155,8 @@ func (h *Handler) dailyReportText(now time.Time) string {
 	if online, total, err := h.repo.CountNodesOnline(); err == nil && total > 0 {
 		lines = append(lines, fmt.Sprintf("服务器在线：%d / %d", online, total))
 	}
-	if kernels, err := h.repo.ListNodeKernels(0); err == nil && len(kernels) > 0 {
-		bad := 0
-		for _, k := range kernels {
-			if k.Status == kernelStatusError {
-				bad++
-			}
-		}
-		lines = append(lines, fmt.Sprintf("内核出错：%d / %d", bad, len(kernels)))
-	}
-	if h.reachProbes != nil {
-		h.reachProbes.mu.RLock()
-		down, checked := 0, 0
-		for _, p := range h.reachProbes.results {
-			if p.Skipped {
-				continue
-			}
-			checked++
-			if !p.OK {
-				down++
-			}
-		}
-		h.reachProbes.mu.RUnlock()
-		if checked > 0 {
-			lines = append(lines, fmt.Sprintf("节点连不上：%d / %d", down, checked))
-		}
-	}
-	if total, err := h.repo.SumInboundTraffic(); err == nil {
-		text := "入站流量（累计）：" + formatBytes(total)
-		if cfg, err := h.repo.GetConfigByName(notifyConfigDailySnapshot); err == nil && cfg != nil {
-			if prev, err := strconv.ParseInt(cfg.Value, 10, 64); err == nil && total >= prev {
-				text = "入站流量（过去一天）：" + formatBytes(total-prev)
-			}
-		}
-		lines = append(lines, text)
-		_ = h.repo.UpsertConfig(notifyConfigDailySnapshot, strconv.FormatInt(total, 10), now.UnixMilli())
-	}
 	if flow, err := h.repo.SumStatisticsFlowSince(now.Add(-24 * time.Hour).UnixMilli()); err == nil && flow > 0 {
 		lines = append(lines, "转发流量（过去 24 小时）："+formatBytes(flow))
-	}
-	if subs, err := h.repo.ListSubscriptions(); err == nil {
-		active, soon, total := 0, 0, 0
-		for i := range subs {
-			if !isShare(&subs[i]) {
-				continue
-			}
-			total++
-			if subActive(&subs[i], now) {
-				active++
-				if subs[i].ExpireTime > 0 && time.UnixMilli(subs[i].ExpireTime).Sub(now) <= notifyUserExpiryDays*24*time.Hour {
-					soon++
-				}
-			}
-		}
-		if total > 0 {
-			lines = append(lines, fmt.Sprintf("分享订阅：%d 个有效，%d 个 3 天内到期", active, soon))
-		}
 	}
 	if len(lines) == 0 {
 		return "暂无数据"
@@ -219,8 +164,7 @@ func (h *Handler) dailyReportText(now time.Time) string {
 	return strings.Join(lines, "\n")
 }
 
-// runNotifyLoop runs the periodic reminders: node and user expiry,
-// traffic limits and the daily summary.
+// runNotifyLoop runs the periodic server expiry reminders and the daily summary.
 func (h *Handler) runNotifyLoop(ctx context.Context) {
 	defer h.jobsWG.Done()
 	ticker := time.NewTicker(notifyCheckInterval)
@@ -228,7 +172,6 @@ func (h *Handler) runNotifyLoop(ctx context.Context) {
 	for {
 		now := time.Now()
 		h.checkNodeExpiry(now)
-		h.checkUserReminders(now)
 		h.maybeDailyReport(now)
 		select {
 		case <-ctx.Done():

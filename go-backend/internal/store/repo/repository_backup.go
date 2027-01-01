@@ -277,6 +277,9 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 		if n.ServerIPV6.Valid {
 			b.ServerIPv6 = n.ServerIPV6.String
 		}
+		if n.ServerHost.Valid {
+			b.ServerHost = n.ServerHost.String
+		}
 		if n.InterfaceName.Valid {
 			b.InterfaceName = n.InterfaceName.String
 		}
@@ -742,6 +745,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64) (int, error) 
 			ServerIP:       n.ServerIP,
 			ServerIPV4:     sql.NullString{String: n.ServerIPv4, Valid: true},
 			ServerIPV6:     sql.NullString{String: n.ServerIPv6, Valid: true},
+			ServerHost:     sql.NullString{String: n.ServerHost, Valid: n.ServerHost != ""},
 			Port:           n.Port,
 			InterfaceName:  sql.NullString{String: n.InterfaceName, Valid: true},
 			Version:        sql.NullString{String: n.Version, Valid: true},
@@ -761,7 +765,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64) (int, error) 
 			LatencyTargets: n.LatencyTargets,
 		}
 		columns := []string{
-			"name", "remark", "expiry_time", "renewal_cycle", "secret", "server_ip", "server_ip_v4", "server_ip_v6", "port", "interface_name", "version",
+			"name", "remark", "expiry_time", "renewal_cycle", "secret", "server_ip", "server_ip_v4", "server_ip_v6", "server_host", "port", "interface_name", "version",
 			"http", "tls", "socks", "updated_time", "status", "tcp_listen_addr", "udp_listen_addr",
 			"inx", "is_remote", "remote_url", "remote_token", "remote_config",
 		}

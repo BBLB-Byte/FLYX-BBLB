@@ -1,116 +1,78 @@
 # 安装面板
 
-面板管理所有服务器、入站、隧道和订阅，用 Docker 部署在一台服务器上。服务器端（agent）的安装见 [安装 agent](./agent.md)。
+面板使用 Docker 部署，建议安装在一台长期在线的 Linux 服务器上。Agent 安装见 [安装 Agent](./agent.md)。
 
 ## 环境要求
 
 - Linux（推荐 Debian 10+ / Ubuntu 20.04+）
-- 已安装 Docker 和 Docker Compose（没装可以用 `curl -fsSL https://get.docker.com | bash`）
+- Docker 与 Docker Compose
+- root 权限
+- 面板前端和后端端口可被你的管理设备和 Agent 访问
+
+还没有 Docker 时，可以先按 Docker 官方方式安装；面板安装脚本会自行拉起所需容器。
 
 ## 一键安装
 
-使用以下命令即可快速安装面板：
-
 ```bash
-curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh \
+  && chmod +x panel_install.sh \
+  && ./panel_install.sh
 ```
 
-**安装过程中会提示输入以下信息：**
-- **前端端口**: 默认为 `6366`
-- **后端端口**: 默认为 `6365`
+脚本会询问前端端口和后端端口，默认分别为 `6366` 和 `6365`。如果端口已被占用，脚本会给出可用端口建议。
 
-端口已被占用（例如同一台服务器上装了 flux-panel 或 FLVX）时，脚本会建议下一个空闲端口。面板文件默认放在 `/opt/flyx-bblb-panel`，可用 `PANEL_DEPLOY_DIR=/path ./panel_install.sh` 指定。和其他面板共存见 [和 flux-panel / FLVX 装在同一台服务器](./upgrade.md#和-flux-panel-flvx-装在同一台服务器)。
+默认部署目录是 `/opt/flyx-bblb-panel`，也可以通过环境变量指定：
 
-脚本会自动检测系统是否支持 IPv6，并自动配置 Docker 的 IPv6 支持。
+```bash
+PANEL_DEPLOY_DIR=/opt/my-panel ./panel_install.sh
+```
 
-## 访问面板
+脚本会自动检测 IPv6 支持情况，并在需要时配置 Docker IPv6 网络。
 
-安装完成后，访问：
-`http://<服务器IP>:<前端端口>` (默认: `http://<服务器IP>:6366`)
+## 登录面板
 
-**默认管理员账号：**
-- 用户名: `admin_user`
-- 密码: `admin_user`
+安装完成后打开：
 
-::: warning
-首次登录后请立即在“我的 / 个人资料”里修改默认密码。
-:::
+```text
+http://<面板服务器IP>:6366
+```
+
+默认管理员账号：
+
+- 用户名：`admin_user`
+- 密码：`admin_user`
+
+首次登录系统会要求修改账号和密码。请不要在公网环境中继续使用默认凭据。
 
 ## 维护菜单
 
-再次运行 `./panel_install.sh` 脚本可以看到管理菜单：
-1. 安装面板（末尾可选交互式配置域名 HTTPS）
-2. 更新面板
+再次执行 `panel_install.sh` 会进入维护菜单，常见操作包括：
+
+1. 安装或更新面板
+2. 更新现有面板
 3. 卸载面板
-4. 迁移到 PostgreSQL（见 [PostgreSQL](./postgresql.md)）
-5. 配置 / 管理 HTTPS（自动申请 Let's Encrypt 证书、自定义证书、查看状态或关闭回滚）
+4. 迁移到 PostgreSQL
+5. 配置或关闭 HTTPS
 6. 退出
 
-## 下一步
+升级面板前建议先在面板中导出一份 JSON 备份。
 
-1. **设置 → 基本** 里填写“面板后端地址”（`ip:port` 或 `域名:port`），服务器用它连接面板，可以套 CDN / HTTPS
-2. [安装 agent](./agent.md)
+## 配置 HTTPS
 
-## 配置 HTTPS（推荐）
+安装结束时可以选择配置域名 HTTPS，也可以在维护菜单中选择 **配置 / 管理 HTTPS**：
 
-### 方式一：通过 `panel_install.sh` 一键配置（推荐）
+- **自动申请证书**：填写已解析到本机的域名，脚本使用 Caddy 自动申请和续期证书，并生成 Compose 覆盖配置。
+- **自定义证书**：填写证书链和私钥路径，可指定监听地址和端口。
+- **关闭 HTTPS**：删除覆盖配置并恢复 HTTP 访问。
 
-从 3.11.1 起，安装结束时会询问是否配置域名 HTTPS，默认跳过。已部署的面板可以下载并运行新版 `panel_install.sh`，选择 **`5. 配置 / 管理 HTTPS`**。
+配置 HTTPS 后，如果使用通行证密钥登录，请确认环境变量 `FLYX_BBLB_WEBAUTHN_ORIGIN` 与实际访问地址一致。
 
-- **自动申请证书（Let's Encrypt）**：输入已解析到本机的域名（及可选邮箱），脚本会自动生成 `Caddyfile` 与 `docker-compose.override.yml`，以 Docker 容器方式运行 Caddy 并自动续期，支持 WebSocket 与 SSE 诊断流。
-- **使用自定义证书**：支持填写自有 `.pem`/`.crt` 与 `.key` 路径以及自定义监听端口（例如 `8443` 或 `127.0.0.1:8443`，便于与 443 TCP SNI 复用共存）。
-- **Passkey 联动**：开启 HTTPS 后会自动提示写入 `FLYX_BBLB_WEBAUTHN_ORIGIN` 并重启后端，使 Passkey 登录开箱即用。
-- **平滑升级与回滚**：配置保存在 `docker-compose.override.yml` 中，面板脚本更新与后台自更新均会自动保留；不需要时可在菜单中选择「关闭并回滚 HTTPS」恢复纯 HTTP 访问。
+手动配置反向代理时，把外部 HTTPS 流量反代到面板前端端口（默认 `6366`）即可。隧道诊断流和实时状态使用 WebSocket / SSE，代理需要允许长连接。
 
-### 方式二：手动在宿主机安装 Caddy
+## 安装后的第一步
 
-如果你希望自行管理宿主机上的 Caddy，也可以按以下步骤配置：
+1. 修改管理员密码。
+2. 进入 **设置 → 基本**，填写 Agent 能访问的“面板后端地址”。
+3. 进入 **服务器** 添加服务器并安装 Agent。
 
-#### 安装 Caddy
-
-```bash
-# Debian / Ubuntu
-sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
-curl -1sLf 'https://dl.cloudflare.com/content/v1/e2qwFJ2fRP2b2q/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudflare.com/content/v1/e2qwFJ2fRP2b2q/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-sudo apt update
-sudo apt install caddy
-```
-
-其他系统请参考 [Caddy 官方安装文档](https://caddyserver.com/docs/install)。
-
-#### 配置 Caddyfile
-
-编辑 Caddy 配置文件：
-
-```bash
-sudo nano /etc/caddy/Caddyfile
-```
-
-将 `panel.example.com` 替换为你自己的域名：
-
-```txt
-panel.example.com {
-    reverse_proxy localhost:6366
-}
-```
-
-Caddy 会自动为域名申请和续期 HTTPS 证书，无需额外配置。
-
-#### 重启 Caddy
-
-```bash
-sudo systemctl restart caddy
-```
-
-### 注意事项
-
-- 确保域名已正确解析到服务器 IP。
-- 使用自动申请证书时，确保服务器防火墙放行了 **80** 和 **443** 端口。
-- 使用反向代理后，可以在 `.env` 中将前端端口改为仅监听本地，避免直接暴露：
-  ```
-  FRONTEND_PORT=127.0.0.1:6366
-  ```
-
-升级见 [升级](./upgrade.md)。
-
+下一步：[安装 Agent](./agent.md)。

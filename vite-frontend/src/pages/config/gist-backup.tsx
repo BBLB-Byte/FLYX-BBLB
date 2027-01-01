@@ -195,7 +195,7 @@ export function GistBackup({ hideHeading = false }: { hideHeading?: boolean }) {
             <>
               填了就先加密再上传，恢复时要输入。
               <span className="text-warning-600">
-                不加密时，拿到 Gist 链接的人能看到节点密码等信息
+                不加密时，拿到 Gist 链接的人能看到服务器密钥等信息
               </span>
             </>
           )

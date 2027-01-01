@@ -88,7 +88,7 @@ export function StatusPageSettings({
       {toggle(
         "status_page_enabled",
         "开启状态页",
-        "任何人不用登录就能看到服务器是否在线、可用率、负载和流量；不显示 IP、端口、用户和协议",
+        "任何人不用登录就能看到服务器是否在线、可用率、负载和流量；不显示 IP、端口和凭据",
         enabled,
       )}
       {enabled && (
@@ -129,7 +129,7 @@ export function StatusPageSettings({
       {toggle(
         "status_page_show_host",
         "显示系统信息",
-        "系统、架构、虚拟化方式和 CPU 型号（不显示内核版本）；需要 agent 3.9.0 及以上",
+        "系统、架构、虚拟化方式和 CPU 型号（不显示系统内核版本）；需要 Agent 3.9.0 及以上",
         configs.status_page_show_host === "true",
       )}
       {toggle(

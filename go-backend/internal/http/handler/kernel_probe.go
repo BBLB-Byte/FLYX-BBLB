@@ -362,14 +362,8 @@ func (h *Handler) runReachProbeLoop(ctx context.Context) {
 	ticker := time.NewTicker(reachProbeInterval)
 	defer ticker.Stop()
 	for {
-		if _, err := h.probeInboundReach(ctx, nil); err != nil && ctx.Err() == nil {
-			log.Printf("inbound reachability probe failed: %v", err)
-		}
 		if _, err := h.probeNodeLatency(ctx, nil); err != nil && ctx.Err() == nil {
 			log.Printf("node latency probe failed: %v", err)
-		}
-		if _, err := h.probeRelayLatency(ctx, nil); err != nil && ctx.Err() == nil {
-			log.Printf("relay latency probe failed: %v", err)
 		}
 		if _, err := h.traceNodeRoutes(ctx, nil, false); err != nil && ctx.Err() == nil {
 			log.Printf("node route trace failed: %v", err)

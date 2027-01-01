@@ -112,7 +112,7 @@ export function NotifySettings({
     <>
       <Field
         inline
-        help="服务器掉线、节点连不上、延迟异常、回程线路变化、内核出错、快到期时推送"
+        help="服务器掉线、延迟异常、回程线路变化、快到期时推送"
         label="启用通知"
       >
         <Switch

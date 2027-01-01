@@ -189,7 +189,7 @@ export function NodeTuneModal({
           <p className="text-sm font-normal text-default-500">
             {node?.name}
             {status &&
-              ` · 内核 ${status.kernel || "未知"} · 拥塞控制 ${status.congestion || "未知"}`}
+              ` · 系统内核 ${status.kernel || "未知"} · 拥塞控制 ${status.congestion || "未知"}`}
           </p>
         </ModalHeader>
         <ModalBody>

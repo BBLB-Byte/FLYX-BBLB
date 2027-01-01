@@ -1298,7 +1298,7 @@ export function MonitorView({
           <CardBody>
             <div className="text-sm text-default-600">{accessDenied}</div>
             <div className="text-xs text-default-500 mt-2">
-              如需使用监控功能，请联系管理员在用户页面授予监控权限。
+              监控数据暂不可用，请稍后重试。
             </div>
           </CardBody>
         </Card>

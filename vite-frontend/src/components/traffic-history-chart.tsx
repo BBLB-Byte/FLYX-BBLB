@@ -16,7 +16,7 @@ import {
 
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
 import { useI18n } from "@/i18n";
-import { Segmented } from "@/pages/subscription/controls";
+import { Segmented } from "@/components/segmented";
 import { formatTrafficAxis, formatTrafficCompact } from "@/utils/traffic";
 
 const DOWN = "#2563eb";

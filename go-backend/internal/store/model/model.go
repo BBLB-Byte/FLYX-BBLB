@@ -81,6 +81,7 @@ type Node struct {
 	ServerIP                string         `gorm:"column:server_ip;type:varchar(100);not null"`
 	ServerIPV4              sql.NullString `gorm:"column:server_ip_v4;type:varchar(100)"`
 	ServerIPV6              sql.NullString `gorm:"column:server_ip_v6;type:varchar(100)"`
+	ServerHost              sql.NullString `gorm:"column:server_host;type:varchar(255)"`
 	ExtraIPs                sql.NullString `gorm:"column:extra_ips;type:text"`
 	Port                    string         `gorm:"type:text;not null"`
 	InterfaceName           sql.NullString `gorm:"column:interface_name;type:varchar(200)"`
@@ -770,6 +771,7 @@ type NodeBackup struct {
 	ServerIP      string `json:"serverIp"`
 	ServerIPv4    string `json:"serverIpV4,omitempty"`
 	ServerIPv6    string `json:"serverIpV6,omitempty"`
+	ServerHost    string `json:"serverHost,omitempty"`
 	ExtraIPs      string `json:"extraIPs,omitempty"`
 	Port          string `json:"port"`
 	InterfaceName string `json:"interfaceName,omitempty"`

@@ -1,21 +1,18 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
+  ArrowLeftRight,
   ChevronsLeft,
   ChevronsRight,
-  Globe,
   LayoutGrid,
   Link2,
   LogOut,
   Menu,
   Moon,
-  Rss,
   Server,
   Settings,
-  Share2,
   Sun,
   UserRound,
-  Users,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
@@ -23,7 +20,6 @@ import { LanguageToggle } from "@/components/language-toggle";
 import { VersionFooter } from "@/components/version-footer";
 import { useI18n } from "@/i18n";
 import { useThemeContext } from "@/themes/context";
-import { isAdmin } from "@/utils/auth";
 import { safeLogout } from "@/utils/logout";
 import { siteConfig } from "@/config/site";
 import { useMobileBreakpoint } from "@/hooks/useMobileBreakpoint";
@@ -49,70 +45,39 @@ export default function AdminLayout({
   );
   const isMobile = useMobileBreakpoint();
   const collapsed = !isMobile && isCollapsed;
-  const admin = isAdmin();
   const { effectiveMode, setMode } = useThemeContext();
   const { t } = useI18n();
   const isDark = effectiveMode === "dark";
 
-  // 菜单项按 线路 / 分发 / 系统 分组；普通用户只看到转发与我的订阅
-  const menuItems: MenuItem[] = admin
-    ? [
-        {
-          path: "/dashboard",
-          label: t("概览"),
-          icon: <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/node",
-          section: t("线路"),
-          label: t("服务器"),
-          icon: <Server className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/inbound",
-          label: t("节点"),
-          icon: <Globe className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/relay",
-          label: t("中转"),
-          icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/subscription",
-          section: t("分发"),
-          label: t("订阅"),
-          icon: <Rss className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/user",
-          label: t("用户"),
-          icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/panel-sharing",
-          section: t("系统"),
-          label: t("共享"),
-          icon: <Share2 className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/config",
-          label: t("设置"),
-          icon: <Settings className="h-4 w-4" strokeWidth={1.75} />,
-        },
-      ]
-    : [
-        {
-          path: "/forward",
-          label: t("转发"),
-          icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
-        },
-        {
-          path: "/my-subscription",
-          label: t("我的订阅"),
-          icon: <Rss className="h-4 w-4" strokeWidth={1.75} />,
-        },
-      ];
+  const menuItems: MenuItem[] = [
+    {
+      path: "/dashboard",
+      label: t("概览"),
+      icon: <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />,
+    },
+    {
+      path: "/node",
+      section: t("纯转发"),
+      label: t("服务器"),
+      icon: <Server className="h-4 w-4" strokeWidth={1.75} />,
+    },
+    {
+      path: "/tunnel",
+      label: t("隧道"),
+      icon: <Link2 className="h-4 w-4" strokeWidth={1.75} />,
+    },
+    {
+      path: "/forward",
+      label: t("转发规则"),
+      icon: <ArrowLeftRight className="h-4 w-4" strokeWidth={1.75} />,
+    },
+    {
+      path: "/config",
+      section: t("系统"),
+      label: t("设置"),
+      icon: <Settings className="h-4 w-4" strokeWidth={1.75} />,
+    },
+  ];
 
   useEffect(() => {
     if (!isMobile) {
@@ -180,7 +145,7 @@ export default function AdminLayout({
     ro.observe(list);
 
     return () => ro.disconnect();
-  }, [location.pathname, collapsed, admin]);
+  }, [location.pathname, collapsed]);
 
   useLayoutEffect(() => {
     if (lastNavPath.current === location.pathname) return;
@@ -273,11 +238,7 @@ export default function AdminLayout({
               />
             )}
             {menuItems.map((item) => {
-              const isActive =
-                location.pathname === item.path ||
-                (admin &&
-                  item.path === "/relay" &&
-                  ["/tunnel", "/forward"].includes(location.pathname));
+              const isActive = location.pathname === item.path;
 
               return (
                 <li key={item.path} className="relative z-10">

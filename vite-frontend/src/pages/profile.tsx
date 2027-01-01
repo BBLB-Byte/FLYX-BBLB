@@ -9,8 +9,7 @@ import {
   Languages,
   LogOut,
   Settings,
-  Share2,
-  Users,
+
   type LucideIcon,
 } from "lucide-react";
 
@@ -55,7 +54,7 @@ interface SecurityItem {
   key: string;
   label: string;
   description: string;
-  /** The current state, e.g. "已绑定 kure29". */
+  /** The current state, e.g. "已绑定 GitHub". */
   status: string;
   /** Whether the status is a good one (bound, set up). */
   active?: boolean;
@@ -245,20 +244,6 @@ export default function ProfilePage() {
   // On phones the sidebar is gone; these are its admin pages.
   const shortcuts: RowItem[] = [
     {
-      key: "/user",
-      label: t("用户管理"),
-      description: t("分配中转隧道与订阅"),
-      icon: Users,
-      onPress: go("/user"),
-    },
-    {
-      key: "/panel-sharing",
-      label: t("面板共享"),
-      description: t("与其他面板联邦共享"),
-      icon: Share2,
-      onPress: go("/panel-sharing"),
-    },
-    {
       key: "/config",
       label: t("网站配置"),
       description: t("站点、登录与备份"),
@@ -407,7 +392,7 @@ export default function ProfilePage() {
           {username}
         </span>
         <span className="block text-[13px] text-default-500">
-          {admin ? t("管理员") : t("普通用户")}
+          {t("管理员")}
         </span>
       </span>
     </div>
@@ -415,7 +400,7 @@ export default function ProfilePage() {
     <div className="flex items-baseline justify-between gap-3 border-b border-divider px-1 pb-3">
       <span className="truncate text-sm">{username}</span>
       <span className="shrink-0 text-xs text-default-400">
-        {admin ? t("管理员") : t("普通用户")}
+        {t("管理员")}
       </span>
     </div>
   );

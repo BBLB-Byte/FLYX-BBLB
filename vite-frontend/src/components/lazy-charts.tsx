@@ -58,9 +58,3 @@ export const TunnelMonitorView = lazyNamed(
     import("@/pages/node/tunnel-monitor-view").then((m) => m.TunnelMonitorView),
   loading,
 );
-
-export const SubTrafficStats = lazyNamed(
-  () =>
-    import("@/pages/subscription/traffic-stats").then((m) => m.SubTrafficStats),
-  loading,
-);

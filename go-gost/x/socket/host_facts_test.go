@@ -117,3 +117,45 @@ func TestCollectHostFactsAndSwapOnThisMachine(t *testing.T) {
 	}
 	t.Logf("facts %+v, procs %d, swap %d/%d", f, getProcessCount(), used, total)
 }
+
+func TestNormalizeDomainAndPickLocalIP(t *testing.T) {
+	if got := normalizeDomain(" Node.Example.COM. "); got != "node.example.com" {
+		t.Fatalf("normalizeDomain = %q", got)
+	}
+	for _, value := range []string{"localhost", "bad_name.example.com", "-bad.example.com", "192.0.2.1"} {
+		if got := normalizeDomain(value); got != "" {
+			t.Fatalf("normalizeDomain(%q) = %q, want empty", value, got)
+		}
+	}
+	if got := pickLocalIP([]string{"10.0.0.2", "203.0.113.5", "10.0.0.2"}); got != "203.0.113.5" {
+		t.Fatalf("pickLocalIP = %q, want public address", got)
+	}
+	if got := pickLocalIP(nil); got != "" {
+		t.Fatalf("pickLocalIP(nil) = %q, want empty", got)
+	}
+}
+
+func TestHostFactsTrackerResendsWhenPublicIPRevisionChanges(t *testing.T) {
+	facts := HostFacts{OS: "Linux"}
+	revision := uint64(0)
+	calls := 0
+	tr := &hostFactsTracker{
+		collect:  func() HostFacts { calls++; return facts },
+		revision: func() uint64 { return revision },
+	}
+	t0 := time.Unix(1_800_000_000, 0)
+	if got := tr.next(t0); got == nil {
+		t.Fatal("first report must carry facts")
+	}
+	if got := tr.next(t0.Add(2 * time.Second)); got != nil {
+		t.Fatalf("unchanged facts must not resend, got %+v", got)
+	}
+	facts.IPv4 = "203.0.113.10"
+	revision = 1
+	if got := tr.next(t0.Add(4 * time.Second)); got == nil || got.IPv4 != facts.IPv4 {
+		t.Fatalf("revision change must resend collected facts, got %+v", got)
+	}
+	if calls != 2 {
+		t.Fatalf("expected two collections, got %d", calls)
+	}
+}

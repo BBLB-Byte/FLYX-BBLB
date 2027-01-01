@@ -282,7 +282,7 @@ export function TunnelFormModal({
                         }
                         variant="flat"
                         onPress={() => {
-                          // 添加新的一跳（一个空组，或包含占位节点）
+                          // 添加新的一跳（一个空组，或包含占位服务器）
                           setForm((prev) => ({
                             ...prev,
                             chainNodes: [
@@ -346,7 +346,7 @@ export function TunnelFormModal({
                               </div>
 
                               <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                                {/* 节点选择 - 移动端100%，桌面端50% */}
+                                {/* 服务器选择 - 移动端100%，桌面端50% */}
                                 <div className="col-span-1 md:col-span-2">
                                   <Select
                                     classNames={{
@@ -374,7 +374,7 @@ export function TunnelFormModal({
                                       ...(form.outNodeId || []).map((ct) =>
                                         ct.nodeId.toString(),
                                       ),
-                                      // 排除其他跳数已选的节点
+                                      // 排除其他跳数已选的服务器
                                       ...(form.chainNodes || [])
                                         .flatMap((group, idx) =>
                                           idx !== groupIndex
@@ -534,7 +534,7 @@ export function TunnelFormModal({
                                 </Select>
                               </div>
 
-                              {/* 连接IP - 转发链节点 */}
+                              {/* 连接IP - 转发链服务器 */}
                               <Select
                                 classNames={{
                                   label: "text-xs",
@@ -618,7 +618,7 @@ export function TunnelFormModal({
                       return (
                         <>
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                            {/* 节点选择 - 移动端100%，桌面端50% */}
+                            {/* 服务器选择 - 移动端100%，桌面端50% */}
                             <div className="col-span-1 md:col-span-2">
                               <Select
                                 classNames={{
@@ -776,7 +776,7 @@ export function TunnelFormModal({
                                         : "round";
 
                                     if (currentOutNodes.length === 0) {
-                                      // 如果还没有出口节点，创建一个占位节点保存设置
+                                      // 如果还没有出口服务器，创建一个占位服务器保存设置
                                       return {
                                         ...prev,
                                         outNodeId: [
@@ -790,7 +790,7 @@ export function TunnelFormModal({
                                       };
                                     }
 
-                                    // 更新所有出口节点的协议
+                                    // 更新所有出口服务器的协议
                                     return {
                                       ...prev,
                                       outNodeId: currentOutNodes.map((ct) => ({
@@ -877,7 +877,7 @@ export function TunnelFormModal({
                             </Select>
                           </div>
 
-                          {/* 连接IP - 出口节点 */}
+                          {/* 连接IP - 出口服务器 */}
                           <Select
                             classNames={{
                               label: "text-xs",

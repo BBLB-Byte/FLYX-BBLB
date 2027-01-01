@@ -4,105 +4,112 @@
 
 # FLYX-BBLB
 
-**FLYX-BBLB Private Edition — Modern Traffic Forwarding & Multi-Kernel Proxy Node Panel**
+**FLYX-BBLB Private Edition — a forwarding-only control panel**
 
-Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distribution, and lightweight multi-user quotas in one clean panel.
+Manage your own servers, tunnels, and port-forwarding rules without proxy nodes, subscriptions, multi-user management, or panel sharing.
 
 [![Release](https://img.shields.io/github/v/release/BBLB-Byte/FLYX-BBLB?style=flat-square&color=111827)](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
 [![License](https://img.shields.io/github/license/BBLB-Byte/FLYX-BBLB?style=flat-square&color=2563eb)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white)](go-backend/go.mod)
 [![React](https://img.shields.io/badge/React-Vite%20%2B%20Tailwind-61DAFB?style=flat-square&logo=react&logoColor=111827)](vite-frontend/package.json)
 
-[简体中文](README.md) · **English**
+[English](README_EN.md) · **简体中文**
 
-[🚀 Live Demo (Admin & User Views)](https://bblb-byte.github.io/FLYX-BBLB/demo/) · [📖 Documentation](https://bblb-byte.github.io/FLYX-BBLB/) · [⚡ Quick Start](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started) · [📦 Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
-
-<br />
-
-<img src="doc/public/screenshots/dark-en.png" alt="FLYX-BBLB Dashboard (Dark & English)" width="960" />
+[📖 Documentation](https://bblb-byte.github.io/FLYX-BBLB/) · [⚡ Quick start](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started) · [📦 Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
 
 </div>
 
-<details>
-<summary>📸 More Screenshots (Overview Light / Nodes / Subscriptions / Multi-User)</summary>
-
-<br />
-
-**Overview (Light Mode)**
-<img src="doc/public/screenshots/overview.png" alt="Overview Light" width="960" />
-
-**Nodes & Multi-Kernel Management**
-<img src="doc/public/screenshots/nodes.png" alt="Nodes" width="960" />
-
-**Grouped Subscriptions, Tags, Pinning & Batch Actions**
-<img src="doc/public/screenshots/subscriptions.png" alt="Subscriptions" width="960" />
-
-**Lightweight Multi-User Quotas**
-<img src="doc/public/screenshots/users.png" alt="Users" width="960" />
-
-</details>
-
 ---
 
-## ✨ Key Features
+## Version 1.1.0
 
-**FLYX-BBLB 1.0.1** improves the installer: successful runs now filter repetitive Docker layer progress and print only the image, resource, and container summary, while failures retain the complete log. It also includes optional server quota protection with automatic recovery after reset (off by default; requires Agent 1.0.0 or later). See the [changelog](doc/changelog.md).
+Version 1.1.0 narrows the panel to a **private, forwarding-only tool**:
 
-- **Multi-Kernel Deployment & Port 443 SNI Multiplexing**: Install and manage **Xray**, **sing-box**, **Snell v4 / v5 / v6**, and **Mieru (`mita`)** per server (two-column kernel cards, one-click dark terminal logs & restart, segmented agent install modal) with one-click presets for VLESS Reality (post-quantum & `xver`), VLESS XHTTP, Hysteria2 (port hopping / Salamander obfs), TUIC, AnyTLS, NaïveProxy, ShadowTLS, Shadowsocks / SS2022, and Mieru. Supports server-range auto port allocation, TCP/UDP L4 port sharing, custom share port overrides, and **agent-native TCP SNI port 443 multiplexing** (share port 443 across multiple proxy protocols and panel HTTPS with wildcard SNI, fallback, and zero-downtime hot reload).
-- **Automated TLS Certificates**: Supports self-signed certs, existing server certs, or automatic ACME issuance & renewal via sing-box (HTTP, Cloudflare, and Aliyun DNS).
-- **Flexible Relay & Traffic Forwarding**: TCP / UDP port forwarding, encrypted tunnels, multi-hop chains, and **multi-entrance DNS auto-failover** (Cloudflare A-record health probing & automatic failover) powered by GOST, realm, and nftables with real client IP passthrough, inbound allowlists, bidirectional relay/rule rename sync, and per-rule traffic accounting.
-- **External Node & Source Import**: Paste share links, Clash / sing-box / Surge configs, or remote subscription URLs to attach relays and include them in subscriptions.
-- **Sub-Store-Style Subscriptions & Anti-Sharing**: Bundle, filter, deduplicate, rename, and script nodes in reusable **Node Groups** with **independent direct vs. relay line selection** and **chained proxy auto-select (`url-test`) for relay groups**. Organize large deployments with **independent subscription groups, custom tags, pinning, multi-dimensional filters & sorting, expiry warnings, drag-and-drop ordering, one-click cloning, and batch enable/disable/extend/set-group/reset/tag actions**. Auto-detects client formats (Clash / Mihomo, sing-box, Surge, Shadowrocket, Loon, Quantumult X, Base64), supports per-subscription credentials, quotas, and expiry (including per-subscription Xray Shadowsocks / SS2022 metering), plus **cross-node concurrent online IP limits (alert / auto-resume temp suspend / auto-disable) and 24h subscription pull access logs & IP caps**.
-- **Lightweight Multi-User Support**: Create normal users with independent relay tunnel quotas (traffic cap, monthly reset day, max rules, expiry) and assigned subscriptions. Users see a clean self-service portal (`Forwards` & `My Subscriptions`); over-quota or expired rules pause automatically and resume on reset.
-- **Latency & Return-Route Monitoring**: Scheduled multi-ISP latency/loss probing, return route detection (CN2 GIA / 9929 / CMIN2), trend charts, and Telegram / Webhook alerts.
-- **Public Status Page & Panel Federation**: Built-in public status page (customizable themes, hides IPs and protocols) plus cross-panel federated server sharing.
-- **Modern Bilingual UI**: High-density desktop & responsive mobile H5 layouts, comfortable light/dark themes, instant **Chinese / English** switching, Passkey & GitHub OAuth sign-in, JSON / encrypted GitHub Gist backups, and in-panel self-upgrade.
+- Removed proxy-node/inbound/kernel functionality, including the Kernels tab under Servers.
+- Removed subscriptions, user management, the normal-user portal, panel sharing/federation, and the inbound-dependent Relay page.
+- New servers no longer require an IPv4, IPv6, or domain name. Once the Agent is installed, the panel detects and fills them in automatically.
+- Detected values only fill empty fields; manually entered values are never overwritten.
+- README, documentation, online demo, and registered API routes now match the forwarding-only scope.
 
----
+See the [changelog](doc/changelog.md) for details.
 
-## 🧩 Supported Protocols & Clients
+## Retained functionality
 
-| Category | Support |
+- **Servers and Agent**: add servers, generate install commands, monitor online state, upgrade/roll back the Agent, tune the system, and track expirations.
+- **Automatic address detection**: the Agent reports its hostname, FQDN domain, and interface addresses. The panel combines that data with the Agent WebSocket peer address and a public-IP probe to fill empty IPv4, IPv6, and domain fields.
+- **Tunnels**: entry/exit servers, multi-hop chains, IPv4/IPv6 preference, tunnel diagnostics, and quality monitoring.
+- **Forwarding rules**: TCP/UDP port forwarding, batch actions, ordering, import/export, traffic counters, diagnostics, and redeployment.
+- **Forwarding engines**: Agent mode and nftables mode, with existing forwarding protocol support preserved.
+- **Single-administrator mode**: one administrator account, with password, passkey, and GitHub sign-in.
+- **Operations**: notifications, public status page, JSON/Gist backups, PostgreSQL, HTTPS installation, and in-panel upgrades.
+
+## Removed scope
+
+| Feature | Status |
 | --- | --- |
-| **Proxy Kernels** | Xray-core · sing-box · Snell v4 / v5 / v6 · Mieru (`mita`) |
-| **Protocols** | VLESS (Reality / Vision / WS / gRPC / xHTTP) · VMess · Trojan · Shadowsocks / SS2022 · Hysteria2 (Port Hopping / Salamander) · TUIC · AnyTLS · NaïveProxy · ShadowTLS · Snell · Mieru |
-| **Forwarding & Mux** | GOST (TCP / UDP / TLS / WS / WSS / mTLS tunnels) · realm · nftables · Agent-native 443 TCP SNI Mux |
-| **Subscription Clients** | Auto-detected: Clash / Mihomo · sing-box · Surge · Stash · Shadowrocket · Loon · Quantumult X · Base64 (with custom templates) |
-| **Databases** | SQLite (zero-config default) · PostgreSQL |
+| Proxy nodes/inbounds and Xray, sing-box, Snell, Mieru kernel management | Removed from UI and API |
+| Subscriptions, node groups, subscription sources, and templates | Removed |
+| Multi-user management, user portal, quotas, and per-user rule assignment | Removed |
+| Panel sharing, federation, and remote-server import | Removed |
+| Inbound-dependent Relay page | Removed |
 
----
+Historical database tables and internal types needed by forwarding compatibility remain so existing deployments can upgrade safely, but removed features are no longer registered or exposed.
 
-## 🚀 Quick Deployment
+## Quick deployment
 
-### 1. Install the Panel (Docker required)
+### 1. Install the panel
+
+Requires Linux, Docker, and Docker Compose:
 
 ```bash
-curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh \
+  && chmod +x panel_install.sh \
+  && ./panel_install.sh
 ```
 
-Select `1. Install Panel`, then visit `http://<SERVER_IP>:6366`:
-- Default credentials: `admin_user` / `admin_user` (you will be prompted to change them on first sign-in)
-- As of 3.11.1, the installer can set up HTTPS for your domain with automatic certificate issuance and renewal through Caddy or a certificate you provide. Existing panels can use the installer's HTTPS management menu. [Installation guide](https://bblb-byte.github.io/FLYX-BBLB/guide/install)
-- Future upgrades can be triggered directly from **Settings → System & Upgrade**
+Open `http://<panel-server-ip>:6366`. The initial credentials are `admin_user / admin_user`; change them immediately after the first sign-in.
 
-### 2. Connect Servers (Node Agent)
+The installer also provides update, uninstall, PostgreSQL migration, and HTTPS management menus. See [Install the panel](https://bblb-byte.github.io/FLYX-BBLB/guide/install).
 
-Open **Servers → New Server** in the panel and run the generated install command on your target Linux server (supports both `systemd` and Docker container deployment).
+### 2. Set the panel backend address
 
-### 3. Try the Live Demo
+Open **Settings → Basic → Panel backend address** and enter an address reachable by Agents, for example:
 
-No installation needed — open the **[FLYX-BBLB Live Demo](https://bblb-byte.github.io/FLYX-BBLB/demo/)** and use the floating demo card to switch between **Administrator / User** views and **Chinese / English** in real time.
+```text
+203.0.113.10:6365
+panel.example.com:6365
+```
 
----
+### 3. Add a server and install the Agent
 
-## 📄 License & Disclaimer
+Open **Servers → New server**. Only the name is required; IPv4, IPv6, and domain may all be left blank. After creating the server, open **Install command** and run the generated command as root on the target Linux server.
 
-- Licensed under **GPLv3** — see [LICENSE](LICENSE) and third-party attributions in [NOTICE](NOTICE).
-- This project is intended strictly for personal learning, research, and lawful network administration. Users are solely responsible for complying with applicable laws and regulations.
+When the Agent comes online, the panel fills in the detected address. You can still enter an address manually in the server editor at any time; manual values take precedence.
 
----
+### 4. Create a tunnel and forwarding rule
 
-## 🤝 Contributing
+1. Create an entry-to-exit tunnel on the **Tunnels** page. Multi-hop chains are supported.
+2. Create a rule on the **Forwarding rules** page to forward an entry port to the destination address.
+3. Enable, pause, diagnose, redeploy, and inspect traffic from the same page.
 
-- Bug reports and feature requests: [GitHub Issues](https://github.com/BBLB-Byte/FLYX-BBLB/issues)
-- Source repository: [BBLB-Byte/FLYX-BBLB](https://github.com/BBLB-Byte/FLYX-BBLB)
+## Documentation
+
+- [Concepts](https://bblb-byte.github.io/FLYX-BBLB/guide/concepts)
+- [Quick start](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started)
+- [Install the panel](https://bblb-byte.github.io/FLYX-BBLB/guide/install)
+- [Install the Agent](https://bblb-byte.github.io/FLYX-BBLB/guide/agent)
+- [Servers and automatic detection](https://bblb-byte.github.io/FLYX-BBLB/guide/servers)
+- [Tunnels and forwarding rules](https://bblb-byte.github.io/FLYX-BBLB/guide/forward)
+- [Backup and restore](https://bblb-byte.github.io/FLYX-BBLB/guide/backup)
+- [FAQ](https://bblb-byte.github.io/FLYX-BBLB/guide/faq)
+
+## Upgrading from 1.0.x
+
+- Upgrade both the panel and Agent to 1.1.0. Automatic address detection uses the expanded Agent host facts.
+- Existing databases can be reused without manual table cleanup.
+- Node, subscription, user, and sharing entry points disappear after the upgrade; forwarding rules, tunnels, servers, and system settings are preserved.
+
+## License and notice
+
+- Licensed under GPLv3. See [LICENSE](LICENSE), [LICENSE-APACHE](LICENSE-APACHE), and [NOTICE](NOTICE).
+- This project is intended for personal learning, research, and lawful network administration. You are responsible for complying with applicable laws and regulations.

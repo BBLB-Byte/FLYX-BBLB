@@ -41,6 +41,7 @@ export interface Node {
   serverIp: string;
   serverIpV4?: string;
   serverIpV6?: string;
+  serverHost?: string;
   port: string;
   tcpListenAddr?: string;
   udpListenAddr?: string;

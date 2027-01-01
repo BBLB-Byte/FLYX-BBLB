@@ -607,7 +607,6 @@ func (h *Handler) gistBackupRestore(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("恢复失败: %v", err)))
 		return
 	}
-	h.reconcileAllKernelsAfterImport(result, &backup)
 	result.AutoBackup = autoBackup
 	response.WriteJSON(w, response.OK(result))
 }

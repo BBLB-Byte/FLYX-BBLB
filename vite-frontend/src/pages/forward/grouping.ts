@@ -7,7 +7,7 @@ import {
 } from "@/pages/forward/types";
 
 /** Grouping, ordering and display helpers for the forward page (no React state). */
-export const UNKNOWN_FORWARD_USER_NAME = "未知用户";
+export const UNKNOWN_FORWARD_USER_NAME = "当前账户";
 export const UNCATEGORIZED_FORWARD_TUNNEL_NAME = "未分类";
 export const FORWARD_COMPACT_MODE_CONFIG_KEY = "forward_compact_mode";
 export const FORWARD_COMPACT_MODE_EVENT = "forwardCompactModeChanged";

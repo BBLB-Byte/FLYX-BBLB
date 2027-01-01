@@ -17,8 +17,6 @@ import { t } from "@/i18n";
  */
 export const IS_DEMO = import.meta.env.VITE_DEMO === "true";
 
-export type DemoRole = "admin" | "user";
-
 type Entry = {
   key: string;
   res: { code: number; msg: string; data?: unknown };
@@ -33,33 +31,12 @@ type Fixtures = {
 const demoToken = (sub: number, roleId: number, user: string) =>
   `demo.${btoa(JSON.stringify({ sub: String(sub), role_id: roleId, user, exp: 4102444800, iat: 1760000000 }))}.demo`;
 
-const SESSIONS: Record<DemoRole, Record<string, string>> = {
-  admin: {
-    token: demoToken(1, 0, "admin_user"),
-    role_id: "0",
-    name: "admin_user",
-    admin: "true",
-  },
-  user: {
-    token: demoToken(2, 1, "xiaoming"),
-    role_id: "1",
-    name: "xiaoming",
-    admin: "false",
-  },
+const SESSION: Record<string, string> = {
+  token: demoToken(1, 0, "admin_user"),
+  role_id: "0",
+  name: "admin_user",
+  admin: "true",
 };
-
-export function getDemoRole(): DemoRole {
-  return localStorage.getItem("role_id") === "1" ? "user" : "admin";
-}
-
-export function switchDemoRole(role: DemoRole) {
-  for (const [k, v] of Object.entries(SESSIONS[role])) {
-    localStorage.setItem(k, v);
-  }
-  // Demo uses HashRouter: move to the role's home route and reload to reset caches.
-  window.location.hash = role === "admin" ? "#/dashboard" : "#/forward";
-  window.location.reload();
-}
 
 /**
  * Writes report success without a stored result; the first word of the
@@ -75,9 +52,7 @@ const isWrite = (segment: string) =>
 
 /** Measurements: answered from the recorded lists, by id. */
 const PROBES: Record<string, [list: string, field: string]> = {
-  "inbound/probe": ["inbound/list", "probe"],
   "node/latency/probe": ["node/list", "latency"],
-  "inbound/relay/probe": ["inbound/relay/list", "latency"],
 };
 const ALIASES: Record<string, string> = { "node/route/probe": "node/route" };
 
@@ -168,7 +143,7 @@ async function answer(config: InternalAxiosRequestConfig) {
   const last = bare.split("/").pop() ?? "";
   const write = isWrite(last);
   const delta = Math.max(0, Date.now() - fixtures.recordedAt);
-  const role = getDemoRole();
+
 
   if (bare === "tunnel/entry-failover/get") {
     return { code: 0, msg: "", data: { enabled: false }, ts: Date.now() };
@@ -203,64 +178,6 @@ async function answer(config: InternalAxiosRequestConfig) {
         dockerPrivileged: makeDocker(true),
         dockerCompose: makeCompose(false),
         dockerComposePrivileged: makeCompose(true),
-      },
-      ts: Date.now(),
-    };
-  }
-
-  if (bare === "node/port-mux/get") {
-    let nodeId = 1;
-
-    try {
-      const parsed =
-        typeof config.data === "string"
-          ? JSON.parse(config.data)
-          : (config.data as { nodeId?: number } | undefined);
-
-      if (parsed?.nodeId) nodeId = Number(parsed.nodeId);
-    } catch {
-      // default nodeId = 1
-    }
-
-    return {
-      code: 0,
-      msg: "操作成功",
-      data: {
-        nodeId,
-        enabled: nodeId === 1,
-        listen: "::",
-        port: 443,
-        rules:
-          nodeId === 1
-            ? [
-                {
-                  sni: "panel.demo.flyx-bblb.dev",
-                  target: "127.0.0.1:8443",
-                  proxyProtocol: false,
-                  remark: "面板 HTTPS",
-                },
-              ]
-            : [],
-        fallbackTarget: nodeId === 1 ? "127.0.0.1:8443" : "",
-        fallbackProxy: false,
-        status: nodeId === 1 ? "running" : "stopped",
-        lastError: "",
-        synced: true,
-        updatedTime: Date.now(),
-        inbounds:
-          nodeId === 1
-            ? [
-                {
-                  id: 1,
-                  name: "香港 Reality",
-                  kernelType: "xray",
-                  protocol: "vless",
-                  sni: "www.microsoft.com",
-                  muxPort: 45443,
-                  enabled: true,
-                },
-              ]
-            : [],
       },
       ts: Date.now(),
     };
@@ -366,18 +283,6 @@ async function answer(config: InternalAxiosRequestConfig) {
     const hit = entries.find((e) => e.key === key) ?? entries[0];
     const cloned = structuredClone(hit.res);
 
-    // Scope forwards & authorized tunnels when browsing as the demo user (xiaoming, id=2).
-    if (role === "user" && Array.isArray(cloned.data)) {
-      if (bare === "forward/list") {
-        cloned.data = (cloned.data as Array<{ userId?: number }>).filter(
-          (item) => item.userId === 2,
-        );
-      } else if (bare === "tunnel/user/tunnel") {
-        cloned.data = (cloned.data as Array<{ id?: number }>).filter(
-          (item) => item.id === 1 || item.id === 2,
-        );
-      }
-    }
 
     return shiftTimes(cloned, fixtures.recordedAt, delta);
   }
@@ -433,7 +338,7 @@ const demoAdapter: AxiosAdapter = async (config) => {
 export function installDemo() {
   axios.defaults.adapter = demoAdapter;
   if (!localStorage.getItem("token")?.startsWith("demo")) {
-    for (const [k, v] of Object.entries(SESSIONS.admin)) {
+    for (const [k, v] of Object.entries(SESSION)) {
       localStorage.setItem(k, v);
     }
   }

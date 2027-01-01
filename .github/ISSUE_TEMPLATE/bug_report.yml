@@ -6,49 +6,46 @@ body:
     attributes:
       value: |
         提交前请先看看 [常见问题](https://bblb-byte.github.io/FLYX-BBLB/guide/faq) 和已有的 [GitHub Issues](https://github.com/BBLB-Byte/FLYX-BBLB/issues)，可能已经有答案。
-        **不要贴出** 面板地址、密码、节点密钥、订阅链接等敏感信息，截图里也请打码。
+        **不要贴出** 面板地址、密码、服务器密钥、转发目标凭据等敏感信息，截图里也请打码。
   - type: input
     id: panel-version
     attributes:
       label: 面板版本
       description: 面板左下角显示的版本号
-      placeholder: 例如 1.0.0
+      placeholder: 例如 1.1.0
     validations:
       required: true
   - type: input
     id: agent-version
     attributes:
-      label: 节点 agent 版本
-      description: 和节点有关的问题请填写（节点页能看到）；无关可留空
-      placeholder: 例如 1.0.0
+      label: Agent 版本
+      description: 与服务器 Agent 有关的问题请填写（服务器页可以看到）；无关可留空
+      placeholder: 例如 1.1.0
   - type: dropdown
     id: area
     attributes:
       label: 哪个部分
       options:
-        - 落地（入站 / 内核）
-        - 中转 / 转发 / 隧道
-        - 订阅
-        - 节点（安装、上线、调优）
-        - 延迟 / 回程 / 连通性检测
-        - 用户 / 权限
-        - 共享（面板对接）
+        - 服务器 / Agent 安装与上线
+        - 服务器地址自动探测
+        - 隧道 / 多跳
+        - 转发规则 / 诊断
+        - 监控 / 延迟 / 连通性
         - 通知
+        - 状态页
         - 安装 / 升级 / 备份
         - 其他
     validations:
       required: true
   - type: dropdown
-    id: kernel
+    id: engine
     attributes:
-      label: 内核
-      description: 和入站有关的问题请选择
+      label: 转发方式
+      description: 与转发有关的问题请选择
       options:
         - 不涉及
-        - Xray
-        - sing-box
-        - Snell
-        - 其他
+        - Agent
+        - nftables
   - type: dropdown
     id: deploy
     attributes:
@@ -62,8 +59,8 @@ body:
     id: network
     attributes:
       label: 网络环境
-      description: 面板和相关节点是 IPv4 / IPv6 / 双栈，有没有用 WARP、NAT 机等
-      placeholder: 例如 面板双栈，节点只有 IPv6 + WARP
+      description: 面板和相关服务器是 IPv4 / IPv6 / 双栈，是否经过 NAT、反向代理或 CDN
+      placeholder: 例如 面板双栈，服务器是 NAT 后的 IPv4
   - type: textarea
     id: what
     attributes:
@@ -76,8 +73,8 @@ body:
     attributes:
       label: 复现步骤
       placeholder: |
-        1. 打开 落地 → ...
-        2. 点 ...
+        1. 打开 服务器或转发规则
+        2. 点击 ...
         3. 看到 ...
   - type: textarea
     id: logs
@@ -85,8 +82,7 @@ body:
       label: 日志
       description: |
         面板：`docker compose logs --tail 200 backend`
-        节点 agent：`journalctl -u flyx-bblb-agent -n 200 --no-pager`
-        内核日志：落地 → 内核 → 日志
+        Agent：`journalctl -u flyx-bblb-agent -n 200 --no-pager`
       render: text
   - type: textarea
     id: screenshots

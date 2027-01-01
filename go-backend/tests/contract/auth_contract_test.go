@@ -100,7 +100,7 @@ func TestLoginTokenValidatesThroughRouter(t *testing.T) {
 		t.Fatal("expected login token")
 	}
 
-	checkReq := httptest.NewRequest(http.MethodPost, "/api/v1/tunnel/user/tunnel", nil)
+	checkReq := httptest.NewRequest(http.MethodPost, "/api/v1/node/list", nil)
 	checkReq.Header.Set("Authorization", token)
 	checkResp := httptest.NewRecorder()
 	router.ServeHTTP(checkResp, checkReq)

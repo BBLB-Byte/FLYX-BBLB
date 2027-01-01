@@ -33,15 +33,36 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
-	name := asString(req["name"])
-	serverIP := asString(req["serverIp"])
-	if name == "" || serverIP == "" {
-		response.WriteJSON(w, response.ErrDefault("服务器名称和地址不能为空"))
+	name := strings.TrimSpace(asString(req["name"]))
+	serverIP := strings.TrimSpace(asString(req["serverIp"]))
+	serverIPV4 := strings.TrimSpace(asString(req["serverIpV4"]))
+	serverIPV6 := strings.TrimSpace(asString(req["serverIpV6"]))
+	serverHost := strings.TrimSpace(asString(req["serverHost"]))
+	if name == "" {
+		response.WriteJSON(w, response.ErrDefault("服务器名称不能为空"))
 		return
 	}
-	if err := IsValidNodeAddress(serverIP); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
+	if serverIP == "" {
+		switch {
+		case serverIPV4 != "":
+			serverIP = serverIPV4
+		case serverIPV6 != "":
+			serverIP = serverIPV6
+		case serverHost != "":
+			serverIP = serverHost
+		}
+	}
+	if serverIP != "" {
+		if err := IsValidNodeAddress(serverIP); err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
+	}
+	if serverHost != "" {
+		if err := IsValidNodeAddress(serverHost); err != nil {
+			response.WriteJSON(w, response.ErrDefault("域名格式无效"))
+			return
+		}
 	}
 
 	now := time.Now().UnixMilli()
@@ -89,6 +110,11 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		if node == nil {
 			return errors.New("无法查询新建服务器")
+		}
+		if serverHost != "" {
+			if err := tx.SetNodeServerHost(node.ID, serverHost); err != nil {
+				return err
+			}
 		}
 		return saveNodeDetails(tx, node.ID, req, forwardMode, now, false)
 	})
@@ -155,10 +181,28 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	serverIP := asString(req["serverIp"])
+	serverIP := strings.TrimSpace(asString(req["serverIp"]))
+	serverHostRaw, hasServerHost := req["serverHost"]
+	serverHost := strings.TrimSpace(asString(serverHostRaw))
+	if serverIP == "" {
+		switch {
+		case strings.TrimSpace(asString(req["serverIpV4"])) != "":
+			serverIP = strings.TrimSpace(asString(req["serverIpV4"]))
+		case strings.TrimSpace(asString(req["serverIpV6"])) != "":
+			serverIP = strings.TrimSpace(asString(req["serverIpV6"]))
+		case serverHost != "":
+			serverIP = serverHost
+		}
+	}
 	if serverIP != "" {
 		if err := IsValidNodeAddress(serverIP); err != nil {
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
+	}
+	if serverHost != "" {
+		if err := IsValidNodeAddress(serverHost); err != nil {
+			response.WriteJSON(w, response.ErrDefault("域名格式无效"))
 			return
 		}
 	}
@@ -196,6 +240,11 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		if err := saveNodeDetails(tx, id, req, forwardMode, now, true); err != nil {
 			return err
 		}
+		if hasServerHost {
+			if err := tx.SetNodeServerHost(id, serverHost); err != nil {
+				return err
+			}
+		}
 		if forwardMode == "nftables" && currentStatus != 1 {
 			return tx.UpdateNodeStatus(id, 1)
 		}
@@ -218,7 +267,7 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 			warnings = append(warnings, "流量保护待同步，"+err.Error())
 		}
 	}
-	if existingNode.ServerIP != serverIP || existingNode.ServerIPV4.String != asString(req["serverIpV4"]) || existingNode.ServerIPV6.String != asString(req["serverIpV6"]) || existingNode.ExtraIPs.String != asString(req["extraIPs"]) {
+	if existingNode.ServerIP != serverIP || existingNode.ServerIPV4.String != asString(req["serverIpV4"]) || existingNode.ServerIPV6.String != asString(req["serverIpV6"]) || existingNode.ServerHost.String != serverHost || existingNode.ExtraIPs.String != asString(req["extraIPs"]) {
 		warnings = append(warnings, h.refreshNodeAddresses(id)...)
 	}
 	result := response.OKEmpty()

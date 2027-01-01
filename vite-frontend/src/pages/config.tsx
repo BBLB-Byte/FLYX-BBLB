@@ -139,13 +139,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
       "服务器连接面板用，格式 ip:port 或 域名:port；可套 CDN / HTTPS，通讯已加密",
     type: "input",
   },
-  {
-    key: "panel_domain",
-    label: "面板域名",
-    placeholder: "请输入面板域名",
-    description: "与其他面板联邦共享时用来验证身份",
-    type: "input",
-  },
+
   {
     key: "app_name",
     label: "应用名称",
@@ -174,13 +168,13 @@ const CONFIG_ITEMS: ConfigItem[] = [
   {
     key: "forward_compact_mode",
     label: "规则页面精简模式",
-    description: "规则列表使用 2.1.6-alpha8 的样式，对所有用户生效",
+    description: "规则列表使用更紧凑的显示样式",
     type: "switch",
   },
   {
     key: "monitor_tunnel_quality_enabled",
     label: "实时隧道质量检测",
-    description: "关闭后前端停止自动刷新，后端停止探测，对所有用户生效",
+    description: "关闭后前端停止自动刷新，后端停止探测",
     type: "switch",
   },
   {
@@ -260,7 +254,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
   {
     key: "github_proxy_enabled",
     label: "开启 GitHub 加速",
-    description: "服务器安装、升级和内核下载经代理，适合 GitHub 访问受限的地区",
+    description: "服务器安装、升级和 Agent 下载经代理，适合 GitHub 访问受限的地区",
     type: "switch",
   },
   {
@@ -273,13 +267,7 @@ const CONFIG_ITEMS: ConfigItem[] = [
     dependsOn: "github_proxy_enabled",
     dependsValue: "true",
   },
-  {
-    key: "fetch_allow_local",
-    label: "拉取订阅可访问内网地址",
-    description:
-      "订阅源、网址模板和图标库可从 127.0.0.1、10.x、192.168.x 等内网地址下载，例如同机或局域网里的 Sub-Store；默认关闭，避免面板被用来读取内网服务",
-    type: "switch",
-  },
+
 ];
 
 const BACKUP_TYPE_OPTIONS = [
@@ -288,7 +276,7 @@ const BACKUP_TYPE_OPTIONS = [
   { value: "tunnels", label: "隧道", importedKey: "tunnelsImported" },
   { value: "forwards", label: "规则", importedKey: "forwardsImported" },
   { value: "configs", label: "系统配置", importedKey: "configsImported" },
-  { value: "inbounds", label: "内核与入站", importedKey: "inboundsImported" },
+
 ] as const;
 
 const BACKUP_TYPE_VALUES = BACKUP_TYPE_OPTIONS.map((option) => option.value);
@@ -309,7 +297,7 @@ const getInitialConfigs = (): Record<string, string> => {
     TUNNEL_QUALITY_INTERVAL_CONFIG_KEY,
     "monitor_retention_days",
     "ip",
-    "panel_domain",
+
     "app_logo",
     "app_favicon",
     "app_bg_image",
@@ -317,7 +305,7 @@ const getInitialConfigs = (): Record<string, string> => {
     "app_bg_image_dark",
     "github_proxy_enabled",
     "github_proxy_url",
-    "fetch_allow_local",
+
     "hide_footer_brand",
   ];
   const initialConfigs: Record<string, string> = {};
@@ -408,7 +396,7 @@ const SECTION_CONFIG_KEYS: Partial<Record<SectionKey, string[]>> = {
   basic: [
     "app_name",
     "ip",
-    "panel_domain",
+
     "app_logo",
     "app_favicon",
     "hide_footer_brand",
@@ -427,7 +415,7 @@ const SECTION_CONFIG_KEYS: Partial<Record<SectionKey, string[]>> = {
     "github_oauth_client_id",
     "github_oauth_secret",
     "admin_password_login_disabled",
-    "fetch_allow_local",
+
   ],
   network: [
     "monitor_tunnel_quality_enabled",
@@ -1484,9 +1472,7 @@ export default function ConfigPage() {
             )
               return [];
 
-            const label = tr(
-              option.value === "inbounds" ? "入站" : option.label,
-            );
+            const label = tr(option.label);
 
             return [tr("{label} {count}", { label, count })];
           })
@@ -1649,7 +1635,7 @@ export default function ConfigPage() {
     )}`,
     security: `${tr("启用验证码")} ${onOff("captcha_enabled")} · ${tr("GitHub 登录")} ${onOff(
       "github_login_enabled",
-    )} · ${tr("拉取订阅可访问内网地址")} ${onOff("fetch_allow_local", tr("允许"), tr("禁止"))}`,
+    )}`,
     network: `${tunnelQualitySummary} · ${tr("监控数据保留天数")} ${
       configs.monitor_retention_days || 7
     } · ${tr("开启 GitHub 加速")} ${onOff("github_proxy_enabled")}`,
@@ -1755,7 +1741,6 @@ export default function ConfigPage() {
           <ConfigCard title={tr("面板信息")}>
             {renderItem("app_name")}
             {renderItem("ip")}
-            {renderItem("panel_domain")}
           </ConfigCard>
           <ConfigCard title={tr("品牌与图标")}>
             {renderItem("app_logo")}
@@ -1808,9 +1793,7 @@ export default function ConfigPage() {
             {renderItem("github_oauth_client_id")}
             {renderItem("github_oauth_secret")}
             {renderItem("admin_password_login_disabled")}
-            <div className="border-t border-divider/70 pt-3">
-              {renderItem("fetch_allow_local")}
-            </div>
+
           </ConfigCard>
           <ConfigCard title={tr("人机验证")}>
             {renderItem("captcha_enabled")}

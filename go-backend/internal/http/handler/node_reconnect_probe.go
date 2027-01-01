@@ -98,85 +98,15 @@ func (h *Handler) runNodeReconnectProbes(ctx context.Context, queue *nodeReconne
 	}
 }
 
-// Include all tunnel roles and the built landing, not just the entry. Refresh
-// the entries' reference points first so relays cannot reuse an offline sample.
-func (h *Handler) reconnectProbeTargets(nodes []int64) (relayIDs, nodeIDs, inboundIDs []int64, err error) {
-	want := make(map[int64]struct{}, len(nodes))
-	for _, id := range nodes {
-		want[id] = struct{}{}
-	}
-	measure := make(map[int64]struct{}, len(want))
-	for id := range want {
-		measure[id] = struct{}{}
-	}
-	rows, err := h.repo.ListInboundRelays(0)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	inbounds, err := h.repo.ListNodeInbounds()
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	landings := make(map[int64]int64, len(inbounds))
-	for _, in := range inbounds {
-		landings[in.ID] = in.NodeID
-		if _, reconnected := want[in.NodeID]; reconnected && in.Enabled == 1 && !isExternalInbound(&in) {
-			inboundIDs = append(inboundIDs, in.ID)
-		}
-	}
-	chains := make(map[int64][]chainNodeRecord)
-	for _, row := range rows {
-		if !row.ForwardExists || row.TunnelID <= 0 {
-			continue
-		}
-		chain, loaded := chains[row.TunnelID]
-		if !loaded {
-			chain, err = h.listChainNodesForTunnel(row.TunnelID)
-			if err != nil {
-				return nil, nil, nil, err
-			}
-			chains[row.TunnelID] = chain
-		}
-		_, affected := want[landings[row.InboundID]]
-		for _, node := range chain {
-			if _, ok := want[node.NodeID]; ok {
-				affected = true
-			}
-		}
-		if !affected {
-			continue
-		}
-		relayIDs = append(relayIDs, row.ID)
-		if entries, _, _ := splitChainNodeGroups(chain); len(entries) > 0 {
-			measure[entries[0].NodeID] = struct{}{}
-		}
-	}
-	return relayIDs, sortedProbeIDs(measure), inboundIDs, nil
-}
-
 func (h *Handler) probeReconnectedNodes(ctx context.Context, nodes []int64) error {
 	if len(nodes) == 0 {
 		return nil // Empty IDs mean "all" to the probe functions.
 	}
-	relayIDs, nodeIDs, inboundIDs, err := h.reconnectProbeTargets(nodes)
-	if err != nil {
+	if _, err := h.probeNodeLatency(ctx, nodes); err != nil {
 		return err
-	}
-	if _, err := h.probeNodeLatency(ctx, nodeIDs); err != nil {
-		return err
-	}
-	if len(inboundIDs) > 0 {
-		if _, err := h.probeInboundReach(ctx, inboundIDs); err != nil {
-			return err
-		}
-	}
-	if len(relayIDs) > 0 {
-		if _, err := h.probeRelayLatency(ctx, relayIDs); err != nil {
-			return err
-		}
 	}
 	if ctx.Err() == nil {
-		log.Printf("node reconnect probe complete nodes=%v measured_nodes=%v relays=%v inbounds=%v", nodes, nodeIDs, relayIDs, inboundIDs)
+		log.Printf("node reconnect probe complete nodes=%v", nodes)
 	}
 	return ctx.Err()
 }

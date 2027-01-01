@@ -27,8 +27,7 @@ export interface NodeFormModalProps {
   /** Groups other servers use, offered as suggestions. */
   groups: string[];
   handleSubmit: () => Promise<void>;
-  protocolControlsDisabled: boolean;
-  protocolControlsReason: string;
+
   setDialogVisible: Dispatch<SetStateAction<boolean>>;
   setForm: Dispatch<SetStateAction<NodeForm>>;
   submitLoading: boolean;
@@ -105,8 +104,7 @@ export function NodeFormModal({
   form,
   groups,
   handleSubmit,
-  protocolControlsDisabled,
-  protocolControlsReason,
+
   setDialogVisible,
   setForm,
   submitLoading,
@@ -286,7 +284,7 @@ export function NodeFormModal({
               {form.forwardMode === "agent" && (
                 <SwitchTile
                   help={t(
-                    "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 1.0.0 及以上，用量上报有延迟。",
+                    "按上方计费方式统计。达到额度后暂停本机转发服务，重置或用量低于额度后恢复。需 Agent 1.0.0 及以上，用量上报有延迟。",
                   )}
                   isSelected={form.trafficGuard}
                   label={t("超额自动暂停")}
@@ -344,13 +342,14 @@ export function NodeFormModal({
             </Section>
 
             <Section
-              hint="至少填一个；是这台服务器自己的地址，不是面板的"
+              hint="可留空；Agent 上线后会自动探测并回填，手动填写则优先使用手动值"
               title="地址与地区"
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]">
                 <Input
                   errorMessage={errors.serverIpV4}
                   isInvalid={!!errors.serverIpV4}
+                  description="留空时由 Agent 自动探测"
                   label="IPv4"
                   placeholder="203.0.113.10"
                   value={form.serverIpV4}
@@ -360,6 +359,7 @@ export function NodeFormModal({
                 <Input
                   errorMessage={errors.serverIpV6}
                   isInvalid={!!errors.serverIpV6}
+                  description="留空时由 Agent 自动探测"
                   label="IPv6"
                   placeholder="2001:db8::10"
                   value={form.serverIpV6}
@@ -391,7 +391,7 @@ export function NodeFormModal({
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
-                  description="没有固定 IP 时填，不带协议和端口"
+                  description="可留空；Agent 上报系统域名后自动回填，也可手动覆盖"
                   errorMessage={errors.serverHost}
                   isInvalid={!!errors.serverHost}
                   label="域名"
@@ -457,7 +457,7 @@ export function NodeFormModal({
                 <div className="space-y-4 rounded-xl border border-warning-200 bg-warning-50/40 p-3.5 dark:border-warning-900/40 dark:bg-warning-950/20">
                   <p className="text-xs text-default-600">
                     面板通过 SSH 下发 nftables 规则，不安装
-                    agent；不支持隧道、流量控制和节点内核
+                    agent；不支持隧道和流量控制
                   </p>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
                     <Input
@@ -639,7 +639,7 @@ export function NodeFormModal({
                   <span className="text-sm font-semibold">
                     高级
                     <span className="ml-2 text-xs font-normal text-default-400">
-                      出口网卡、额外 IP、监听地址、屏蔽协议
+                      出口网卡、额外 IP、监听地址
                     </span>
                   </span>
                 }
@@ -679,39 +679,6 @@ export function NodeFormModal({
                       variant="bordered"
                       onChange={(e) => set("udpListenAddr", e.target.value)}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium">屏蔽协议</p>
-                    <p className="text-xs text-default-500">
-                      {protocolControlsDisabled
-                        ? protocolControlsReason
-                        : "打开即屏蔽该协议；只在入口服务器上开，出口服务器开了会影响转发"}
-                    </p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          ["http", "HTTP"],
-                          ["tls", "TLS"],
-                          ["socks", "SOCKS"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <div
-                          key={key}
-                          className={`flex items-center justify-between rounded-xl border border-divider px-3 py-2 ${
-                            protocolControlsDisabled ? "opacity-60" : ""
-                          }`}
-                        >
-                          <span className="text-sm">{label}</span>
-                          <Switch
-                            aria-label={`屏蔽 ${label}`}
-                            isDisabled={protocolControlsDisabled}
-                            isSelected={form[key] === 1}
-                            size="sm"
-                            onValueChange={(v) => set(key, v ? 1 : 0)}
-                          />
-                        </div>
-                      ))}
-                    </div>
                   </div>
                 </div>
               </AccordionItem>

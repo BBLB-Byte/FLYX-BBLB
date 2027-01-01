@@ -1,10 +1,8 @@
 package contract_test
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -112,77 +110,5 @@ func TestNotifyTestEndpointContract(t *testing.T) {
 		if !repo.IsSensitiveConfigKey(key) {
 			t.Fatalf("%s must be sensitive", key)
 		}
-	}
-}
-
-func TestNotifyImportedNodeDownContract(t *testing.T) {
-	secret := "contract-jwt-secret"
-	router, r := setupContractRouter(t, secret)
-	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
-	sink := &notifySink{}
-	srv := sink.server(t)
-	setConfig(t, r, "notify_enabled", "true")
-	setConfig(t, r, "notify_webhook_url", srv.URL+"/hook")
-	setConfig(t, r, "notify_events", "inbound_down")
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-
-	link := "ss://" + base64.RawURLEncoding.EncodeToString([]byte("aes-256-gcm:secret")) + "@198.51.100.50:1001#落地"
-	if out := kernelContractPost(t, router, admin, "/api/v1/inbound/import", `{"links":"`+link+`"}`); out.Code != 0 {
-		t.Fatalf("import: %+v", out)
-	}
-	if err := r.DB().Exec(`UPDATE node_inbound SET listen = '127.0.0.1', port = ?`, port).Error; err != nil {
-		t.Fatal(err)
-	}
-
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	time.Sleep(200 * time.Millisecond)
-	if len(sink.webhook) != 0 {
-		t.Fatal("one failed probe must not alert yet")
-	}
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	calls := sink.waitWebhook(t, 1)
-	if calls[0]["event"] != "inbound_down" || !strings.Contains(calls[0]["message"].(string), "落地") {
-		t.Fatalf("down alert: %v", calls[0])
-	}
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	time.Sleep(200 * time.Millisecond)
-	if len(sink.webhook) != 1 {
-		t.Fatal("an ongoing outage must alert only once")
-	}
-
-	ln, err = net.Listen("tcp", "127.0.0.1:"+jsonInt64(int64(port)))
-	if err != nil {
-		t.Skipf("port reused: %v", err)
-	}
-	defer ln.Close()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			_ = c.Close()
-		}
-	}()
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	calls = sink.waitWebhook(t, 2)
-	if calls[1]["title"] != "节点已恢复" {
-		t.Fatalf("recovery alert: %v", calls[1])
-	}
-
-	// Events left out of notify_events stay quiet.
-	setConfig(t, r, "notify_events", "node_offline")
-	_ = ln.Close()
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	kernelContractPost(t, router, admin, "/api/v1/inbound/probe", `{}`)
-	time.Sleep(200 * time.Millisecond)
-	if len(sink.webhook) != 2 {
-		t.Fatal("unselected events must not be sent")
 	}
 }

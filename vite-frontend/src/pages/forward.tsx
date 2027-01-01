@@ -27,7 +27,7 @@ import { useI18n } from "@/i18n";
 import { useLocalStorageState } from "@/hooks/use-local-storage-state";
 import {
   EmptyHint,
-  FilterPills,
+
   ListGroup,
   ListRow,
   PageHeader,
@@ -47,13 +47,13 @@ import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
   createForward,
   getForwardList,
-  getInboundRelays,
-  getPeerShareList,
-  getPeerRemoteUsageList,
+
+
+
   updateForward,
   deleteForward,
   forceDeleteForward,
-  userTunnel,
+
   getTunnelList,
   getNodeList,
   pauseForwardService,
@@ -63,8 +63,7 @@ import {
   updateForwardOrder,
   getConfigByName,
   updateConfig,
-  getUserPackage,
-  type UserPackageApiData,
+
 } from "@/api";
 import {
   type ForwardAddressItem,
@@ -180,49 +179,15 @@ export default function ForwardPage({
   const tokenUserId = JwtUtil.getUserIdFromToken();
   const tokenRoleId = JwtUtil.getRoleIdFromToken();
   const isAdmin = tokenRoleId === 0;
-  const [userQuota, setUserQuota] = useState<
-    UserPackageApiData["userInfo"] | null
-  >(null);
-
-  useEffect(() => {
-    if (isAdmin) return;
-    getUserPackage()
-      .then((res) => {
-        if (res.code === 0 && res.data?.userInfo) {
-          setUserQuota(res.data.userInfo);
-        }
-      })
-      .catch(() => {});
-  }, [isAdmin]);
-
   const [viewMode, setViewMode] = useLocalStorageState<"list" | "table">(
     "forward-view-mode",
     "list",
   );
-  const [sourceFilter, setSourceFilter] = useState<
-    "all" | "managed" | "manual"
-  >("all");
-  const [managedForwardIds, setManagedForwardIds] = useState<Set<number>>(
-    () => new Set(),
-  );
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    getInboundRelays(0)
-      .then((res) => {
-        if (res.code === 0 && Array.isArray(res.data)) {
-          setManagedForwardIds(
-            new Set(res.data.filter((r) => r.managed).map((r) => r.forwardId)),
-          );
-        }
-      })
-      .catch(() => {});
-  }, [isAdmin]);
 
   const [compactMode, setCompactMode] = useState(false);
 
-  // 在非精简模式下（compactMode=false），管理员默认展示全部用户规则（与 2.1.8-beta9 行为一致）。
-  // 精简模式下默认仅展示管理员本人规则，避免在表格里混看不清所属用户。
+  // 非精简模式下展示全部转发规则（保持旧版显示习惯）。
+  // 精简模式下仅展示当前管理员账户的规则。
   const defaultSearchUserId = useMemo(() => {
     if (isAdmin) {
       if (!compactMode) {
@@ -768,215 +733,15 @@ export default function ForwardPage({
     };
   }, []);
 
-  const parseShareIdFromTunnelName = (tunnelName: string): number | null => {
-    const normalized = (tunnelName || "").trim();
-
-    if (!normalized.startsWith("Share-")) {
-      return null;
-    }
-
-    const raw = normalized.slice("Share-".length);
-    const idx = raw.indexOf("-Port-");
-
-    if (idx <= 0) {
-      return null;
-    }
-
-    const shareId = Number(raw.slice(0, idx).trim());
-
-    return Number.isFinite(shareId) && shareId > 0 ? shareId : null;
-  };
-
-  const mergeFederationShareFlow = useCallback(
-    async (forwardsData: Forward[]): Promise<Forward[]> => {
-      if (forwardsData.length === 0) {
-        return forwardsData;
-      }
-
-      try {
-        const [usageRes, localShareRes] = await Promise.all([
-          getPeerRemoteUsageList(),
-          getPeerShareList(),
-        ]);
-
-        const flowByShare = new Map<number, number>();
-        const shareIdsByTunnel = new Map<number, Set<number>>();
-
-        if (usageRes.code === 0 && Array.isArray(usageRes.data)) {
-          usageRes.data.forEach((item: Record<string, unknown>) => {
-            const shareId = Number(item.shareId || 0);
-            const currentFlow = Number(item.currentFlow || 0);
-
-            if (
-              Number.isFinite(shareId) &&
-              shareId > 0 &&
-              Number.isFinite(currentFlow) &&
-              currentFlow > 0
-            ) {
-              const prev = flowByShare.get(shareId) || 0;
-
-              flowByShare.set(shareId, Math.max(prev, currentFlow));
-            }
-
-            if (Number.isFinite(shareId) && shareId > 0) {
-              const bindings = Array.isArray(item.bindings)
-                ? (item.bindings as Array<Record<string, unknown>>)
-                : [];
-
-              bindings.forEach((binding) => {
-                const tunnelId = Number(binding.tunnelId || 0);
-                const chainType = Number(binding.chainType || 0);
-
-                if (!Number.isFinite(tunnelId) || tunnelId <= 0) {
-                  return;
-                }
-
-                if (Number.isFinite(chainType) && chainType !== 1) {
-                  return;
-                }
-
-                let shareSet = shareIdsByTunnel.get(tunnelId);
-
-                if (!shareSet) {
-                  shareSet = new Set<number>();
-                  shareIdsByTunnel.set(tunnelId, shareSet);
-                }
-
-                shareSet.add(shareId);
-              });
-            }
-          });
-        }
-
-        if (localShareRes.code === 0 && Array.isArray(localShareRes.data)) {
-          localShareRes.data.forEach((item: Record<string, unknown>) => {
-            const shareId = Number(item.id || 0);
-            const currentFlow = Number(item.currentFlow || 0);
-
-            if (
-              Number.isFinite(shareId) &&
-              shareId > 0 &&
-              Number.isFinite(currentFlow) &&
-              currentFlow > 0
-            ) {
-              const prev = flowByShare.get(shareId) || 0;
-
-              flowByShare.set(shareId, Math.max(prev, currentFlow));
-            }
-          });
-        }
-
-        if (flowByShare.size === 0) {
-          return forwardsData;
-        }
-
-        const resolveShareIdForForward = (forward: Forward): number | null => {
-          const candidates = new Set<number>();
-          const shareIdFromName = parseShareIdFromTunnelName(
-            forward.tunnelName || "",
-          );
-
-          if (shareIdFromName) {
-            candidates.add(shareIdFromName);
-          }
-
-          const tunnelId = Number(forward.tunnelId || 0);
-          const shareSetByTunnel = shareIdsByTunnel.get(tunnelId);
-
-          if (shareSetByTunnel && shareSetByTunnel.size > 0) {
-            shareSetByTunnel.forEach((shareId) => {
-              if (Number.isFinite(shareId) && shareId > 0) {
-                candidates.add(shareId);
-              }
-            });
-          }
-
-          if (candidates.size === 0) {
-            return null;
-          }
-
-          let bestShareId: number | null = null;
-          let bestFlow = 0;
-
-          candidates.forEach((shareId) => {
-            const shareFlow = flowByShare.get(shareId) || 0;
-
-            if (shareFlow > bestFlow) {
-              bestFlow = shareFlow;
-              bestShareId = shareId;
-            }
-          });
-
-          return bestShareId;
-        };
-
-        const resolvedShareByForwardId = new Map<number, number>();
-
-        forwardsData.forEach((forward) => {
-          const shareId = resolveShareIdForForward(forward);
-
-          if (shareId) {
-            resolvedShareByForwardId.set(forward.id, shareId);
-          }
-        });
-
-        const forwardCountByShare = new Map<number, number>();
-
-        forwardsData.forEach((forward) => {
-          const shareId = resolvedShareByForwardId.get(forward.id) || null;
-
-          if (!shareId || !flowByShare.has(shareId)) {
-            return;
-          }
-
-          forwardCountByShare.set(
-            shareId,
-            (forwardCountByShare.get(shareId) || 0) + 1,
-          );
-        });
-
-        return forwardsData.map((forward) => {
-          const shareId = resolvedShareByForwardId.get(forward.id) || null;
-
-          if (!shareId) {
-            return { ...forward, federationShareFlow: undefined };
-          }
-
-          const shareFlow = flowByShare.get(shareId) || 0;
-
-          if (shareFlow <= 0) {
-            return { ...forward, federationShareFlow: undefined };
-          }
-
-          const directFlow = (forward.inFlow || 0) + (forward.outFlow || 0);
-
-          if (directFlow > 0) {
-            return { ...forward, federationShareFlow: undefined };
-          }
-
-          const count = forwardCountByShare.get(shareId) || 1;
-          const estimated = Math.max(1, Math.floor(shareFlow / count));
-
-          return { ...forward, federationShareFlow: estimated };
-        });
-      } catch {
-        return forwardsData;
-      }
-    },
-    [],
-  );
-
   const applyForwardList = useCallback(
     async (items: Forward[]) => {
-      const mergedForwards = await mergeFederationShareFlow(
-        normalizeForwardItems(items),
-      );
+      const normalized = normalizeForwardItems(items);
 
-      setForwards(mergedForwards);
+      setForwards(normalized);
 
       const currentUserId = JwtUtil.getUserIdFromToken();
       const { order, fromDatabase } = buildForwardOrder(
-        mergedForwards,
+        normalized,
         currentUserId,
       );
 
@@ -986,7 +751,7 @@ export default function ForwardPage({
         saveOrder(FORWARD_ORDER_KEY, order);
       }
     },
-    [mergeFederationShareFlow],
+    [],
   );
 
   const refreshForwardList = useCallback(
@@ -1019,27 +784,20 @@ export default function ForwardPage({
     async (lod = true) => {
       setLoading(lod);
       try {
-        // One round trip: the lists don't depend on each other.
-        const [tunnelsRes, [allTunnelsRes, nodesRes]] = await Promise.all([
-          userTunnel(),
-          Promise.allSettled([getTunnelList(), getNodeList()]),
+        const [tunnelsRes, nodesRes] = await Promise.all([
+          getTunnelList(),
+          getNodeList(),
           refreshForwardList(false),
         ]);
 
         if (tunnelsRes.code === 0) {
-          setTunnels(tunnelsRes.data || []);
-        } else {
+          const list = (tunnelsRes.data || []) as Tunnel[];
+          setTunnels(list);
+          setAllTunnels(list);
         }
 
-        if (
-          allTunnelsRes.status === "fulfilled" &&
-          allTunnelsRes.value.code === 0
-        ) {
-          setAllTunnels((allTunnelsRes.value.data || []) as Tunnel[]);
-        }
-
-        if (nodesRes.status === "fulfilled" && nodesRes.value.code === 0) {
-          setNodes((nodesRes.value.data || []) as Node[]);
+        if (nodesRes.code === 0) {
+          setNodes((nodesRes.data || []) as Node[]);
         }
 
         markPageCached(PAGE);
@@ -1242,7 +1000,7 @@ export default function ForwardPage({
       } else {
         // 删除失败，询问是否强制删除
         const confirmed = window.confirm(
-          `常规删除失败：${res.msg || "删除失败"}\n\n是否需要强制删除？\n\n⚠️ 注意：强制删除不会去验证节点端是否已经删除对应的规则服务。`,
+          `常规删除失败：${res.msg || "删除失败"}\n\n是否需要强制删除？\n\n⚠️ 注意：强制删除不会验证服务器端是否已经删除对应的规则服务。`,
         );
 
         if (confirmed) {
@@ -2084,7 +1842,7 @@ export default function ForwardPage({
       overForward?.tunnelName,
     );
 
-    // 非精简模式仅允许在同一用户+隧道分组内拖拽，避免混排
+    // 非精简模式仅允许在同一账户的隧道分组内拖拽，避免混排
     if (!compactMode) {
       if (
         activeUserId !== overUserId ||
@@ -2376,13 +2134,6 @@ export default function ForwardPage({
 
     let filteredForwards = forwards;
 
-    if (isAdmin && sourceFilter !== "all") {
-      filteredForwards = filteredForwards.filter((f) =>
-        sourceFilter === "managed"
-          ? managedForwardIds.has(f.id)
-          : !managedForwardIds.has(f.id),
-      );
-    }
 
     if (searchParams.userId !== "all") {
       const targetUserId = parseInt(searchParams.userId);
@@ -2471,9 +2222,6 @@ export default function ForwardPage({
     forwards,
     forwardOrder,
     searchParams,
-    isAdmin,
-    sourceFilter,
-    managedForwardIds,
   ]);
 
   const availableGroupData = useMemo(
@@ -2729,17 +2477,13 @@ export default function ForwardPage({
       return `↑${formatFlow(forward.outFlow || 0)} ↓${formatFlow(forward.inFlow || 0)}`;
     }
 
-    if ((forward.federationShareFlow || 0) > 0) {
-      return `${tr("共享")} ${formatFlow(forward.federationShareFlow || 0)}`;
-    }
-
     return formatFlow(0);
   };
 
   // 渲染规则行
   const renderForwardRow = (forward: Forward, showTunnel: boolean) => {
     const statusDisplay = getStatusDisplay(forward.status);
-    const isManaged = isAdmin && managedForwardIds.has(forward.id);
+
     const canToggle = forward.status === 1 || forward.status === 0;
     const meta = [
       `${formatInAddress(forward.inIp, forward.inPort) || "-"} → ${
@@ -2755,16 +2499,6 @@ export default function ForwardPage({
           <ListRow
             badges={
               <>
-                {isManaged && (
-                  <Chip
-                    className="shrink-0"
-                    color="secondary"
-                    size="sm"
-                    variant="flat"
-                  >
-                    {tr("节点托管")}
-                  </Chip>
-                )}
                 {forward.status !== 1 && (
                   <Chip
                     className="shrink-0"
@@ -2822,51 +2556,6 @@ export default function ForwardPage({
         />
       )}
 
-      {!isAdmin && userQuota && (
-        <div className="mb-4 rounded-xl border border-divider bg-default-50/60 px-4 py-3 text-xs text-default-600 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>
-              {tr("中转流量：")}
-              <strong className="text-foreground">
-                {formatTraffic(userQuota.inFlow + userQuota.outFlow)}
-              </strong>{" "}
-              /{" "}
-              {userQuota.flowLimitBytes > 0
-                ? formatTraffic(userQuota.flowLimitBytes)
-                : tr("不限")}
-            </span>
-            <span>
-              {tr("规则数：")}
-              <strong className="text-foreground">
-                {forwards.length}
-              </strong> / {userQuota.num > 0 ? userQuota.num : tr("不限")}
-            </span>
-            <span>
-              {tr("到期：")}
-              {userQuota.expTime > 0
-                ? formatDate(userQuota.expTime)
-                : tr("永不过期")}
-            </span>
-            {userQuota.flowResetTime > 0 && (
-              <span>
-                {tr("每月 {day} 号重置", { day: userQuota.flowResetTime })}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {userQuota.expired && (
-              <Chip color="danger" size="sm" variant="flat">
-                {tr("已到期")}
-              </Chip>
-            )}
-            {userQuota.overQuota && (
-              <Chip color="warning" size="sm" variant="flat">
-                {tr("流量已用完")}
-              </Chip>
-            )}
-          </div>
-        </div>
-      )}
 
       {selectMode ? (
         <SelectionBar
@@ -2961,27 +2650,6 @@ export default function ForwardPage({
         </PageToolbar>
       )}
 
-      {!selectMode && isAdmin && managedForwardIds.size > 0 && (
-        <FilterPills
-          ariaLabel={tr("按规则来源筛选")}
-          items={[
-            { key: "all", label: tr("全部规则"), count: forwards.length },
-            {
-              key: "managed",
-              label: tr("节点托管"),
-              count: forwards.filter((f) => managedForwardIds.has(f.id)).length,
-            },
-            {
-              key: "manual",
-              label: tr("手工规则"),
-              count: forwards.filter((f) => !managedForwardIds.has(f.id))
-                .length,
-            },
-          ]}
-          value={sourceFilter}
-          onChange={setSourceFilter}
-        />
-      )}
 
       {batchProgress.active && (
         <div className="mb-3">
@@ -3011,7 +2679,6 @@ export default function ForwardPage({
             key: "reset",
             label: tr("清空条件"),
             onPress: () => {
-              setSourceFilter("all");
               resetSearchParams();
             },
           }}
@@ -3039,7 +2706,6 @@ export default function ForwardPage({
             <tbody className="divide-y divide-divider">
               {sortedForwards.map((forward) => {
                 const statusDisplay = getStatusDisplay(forward.status);
-                const isManaged = isAdmin && managedForwardIds.has(forward.id);
                 const canToggle = forward.status === 1 || forward.status === 0;
                 const selected = selectMode && selectedIds.has(forward.id);
                 const rowStatus = getForwardRowStatus(forward.status);
@@ -3084,16 +2750,6 @@ export default function ForwardPage({
                         <span className="truncate font-medium text-foreground">
                           {forward.name}
                         </span>
-                        {isManaged && (
-                          <Chip
-                            className="shrink-0"
-                            color="secondary"
-                            size="sm"
-                            variant="flat"
-                          >
-                            {tr("节点托管")}
-                          </Chip>
-                        )}
                       </div>
                     </td>
                     <td className="max-w-[10rem] truncate px-3 py-2.5 text-default-500">

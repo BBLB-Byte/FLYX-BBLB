@@ -3,11 +3,8 @@ layout: home
 
 hero:
   name: FLYX-BBLB
-  text: 转发 + 多内核节点面板
-  tagline: FLYX-BBLB 私人版，在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户，支持中英文实时切换
-  image:
-    src: /screenshots/overview.png
-    alt: FLYX-BBLB 控制台概览
+  text: 纯转发管理面板
+  tagline: FLYX-BBLB 私人版：只管理自己的服务器、隧道和端口转发规则
   actions:
     - theme: brand
       text: 快速上手
@@ -21,27 +18,32 @@ hero:
     - theme: alt
       text: GitHub
       link: https://github.com/BBLB-Byte/FLYX-BBLB
-    - theme: alt
-      text: GitHub Issues
-      link: https://github.com/BBLB-Byte/FLYX-BBLB/issues
 
 features:
-  - title: 服务器流量保护与多 IP 出口
-    details: 可按月度额度自动暂停服务，在重置日恢复。Xray 和 sing-box 支持为不同入站指定各自的直连出口 IP。
-    link: /guide/servers#超额自动暂停
-  - title: 多内核节点与 443 端口复用
-    details: 按服务器安装 Xray、sing-box、Snell v4 / v5 / v6 与 Mieru，一键创建 VLESS Reality / XHTTP、Hysteria2（端口跳跃 / Salamander 混淆）、TUIC、AnyTLS、NaïveProxy、ShadowTLS、Shadowsocks / SS2022 等入站；内置 Agent 原生 TCP SNI 443 端口复用，可与面板 HTTPS 共用 443。
-  - title: 灵活中转与转发
-    details: 支持 TCP / UDP 端口转发、隧道转发、多跳链路与多入口 DNS 自动切换，内置 GOST / realm / nftables 引擎；中转线路自动进入订阅，地址变更后同步托管中转和入站白名单，支持透传真实客户端 IP。
-  - title: Sub-Store 风格订阅
-    details: 节点组支持独立勾选落地直连与中转线路，统一筛选、改名与脚本加工；链式代理支持中转节点自动测速，多订阅支持独立订阅分组、标签分类、置顶、跨节点在线 IP 限制、拉取记录审计与批量管理，自动适配主流客户端。
-  - title: 轻量多用户
-    details: 管理员可创建普通用户并分别分配中转隧道配额与分享订阅（两者分开计算）；普通用户登录后仅见精简门户，超额或到期自动暂停转发，重置后自动恢复。
-  - title: 延迟监控与三网回程
-    details: 服务器定时测到北京 / 上海 / 广东三网的延迟与丢包，自动识别 CN2 GIA、9929、CMIN2 等回程线路，配套趋势图、公开状态页与异常告警。总览和服务器监控支持查看小时、日、月流量趋势。
-  - title: 现代体验与中英双语
-    details: 高密度电脑端布局与移动端 H5 自适应界面，柔化护眼深浅色主题与简体中文 / English 实时切换；支持 Passkey / GitHub 登录、Gist 加密备份与面板内一键升级。
-  - title: 面板域名 HTTPS
-    details: 安装脚本可为你的域名配置 HTTPS，由 Caddy 自动申请和续期证书，也支持使用自有证书。
-    link: /guide/install#配置-https-推荐
+  - title: 只保留转发所需功能
+    details: 面板只围绕服务器、隧道、转发规则和监控展开，不再包含代理节点、入站内核、订阅、多用户和面板共享。
+  - title: Agent 自动探测服务器地址
+    details: 新建服务器时 IPv4、IPv6、域名都可以留空。Agent 安装上线后会上报主机名、域名和网卡地址，面板还会结合连接来源与公网探测自动回填。
+  - title: 跨服务器隧道
+    details: 配置入口到出口的转发隧道，支持多跳链路、IPv4/IPv6 偏好、诊断和隧道质量监控。
+  - title: 端口转发规则
+    details: 管理入口端口到目标地址的 TCP/UDP 转发，支持批量启停、排序、导入导出、流量统计和失败诊断。
+  - title: Agent 与 nftables 两种下发方式
+    details: 重复用 Agent 管理远程服务器，也可以使用 nftables 模式由面板经 SSH 下发纯转发规则。
+  - title: 个人管理员模式
+    details: 只保留一个管理员账号，支持密码、通行证密钥和 GitHub 登录，不创建普通用户或分配用户配额。
+  - title: 安装与运维
+    details: 一键安装脚本支持 Docker、更新、卸载、PostgreSQL 迁移和域名 HTTPS；提供通知、状态页、备份恢复与面板内升级。
+  - title: 清楚的变更记录
+    details: 每个版本在更新日志中记录功能范围、升级要求和兼容性变化，公开在 GitHub Releases。
 ---
+
+## 文档入口
+
+- [基本概念](/guide/concepts)
+- [快速上手](/guide/getting-started)
+- [安装面板](/guide/install)
+- [安装 Agent](/guide/agent)
+- [服务器与自动探测](/guide/servers)
+- [隧道与转发规则](/guide/forward)
+- [更新日志](/changelog)

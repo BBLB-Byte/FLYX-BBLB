@@ -19,40 +19,24 @@ import { useThemeContext } from "@/themes/context";
 import { PageLoadingState } from "@/components/page-state";
 import { ErrorBoundary } from "@/components/error-boundary";
 
-// Pages load on first visit so the login screen does not wait for all of them.
 const ChangePasswordPage = lazy(() => import("@/pages/change-password"));
-// The pages in the main navigation, preloaded once logged in (see
-// preloadPages) so their first visit doesn't wait for the download.
 const loadDashboard = () => import("@/pages/dashboard");
 const loadNodeHub = () => import("@/pages/node-hub");
-const loadInbound = () => import("@/pages/inbound");
-const loadRelay = () => import("@/pages/relay");
-const loadSubscription = () => import("@/pages/subscription");
+const loadTunnel = () => import("@/pages/tunnel");
+const loadForward = () => import("@/pages/forward");
 const loadConfig = () => import("@/pages/config");
 
 const DashboardPage = lazy(loadDashboard);
-const MonitorPage = lazy(() => import("@/pages/monitor"));
-const ForwardPage = lazy(() => import("@/pages/forward"));
-const TunnelPage = lazy(() => import("@/pages/tunnel"));
-// 节点 hosts the 内核 tab.
 const NodePage = lazy(loadNodeHub);
-const ProfilePage = lazy(() => import("@/pages/profile"));
-const InboundPage = lazy(loadInbound);
-const RelayPage = lazy(loadRelay);
-const SubscriptionPage = lazy(loadSubscription);
+const TunnelPage = lazy(loadTunnel);
+const ForwardPage = lazy(loadForward);
 const ConfigPage = lazy(loadConfig);
-const PanelSharingPage = lazy(() => import("@/pages/panel-sharing"));
+const MonitorPage = lazy(() => import("@/pages/monitor"));
+const ProfilePage = lazy(() => import("@/pages/profile"));
 const GithubCallbackPage = lazy(() => import("@/pages/github-callback"));
-const UserPage = lazy(() => import("@/pages/user"));
-const MySubscriptionPage = lazy(() => import("@/pages/my-subscription"));
 
 let pagesPreloaded = false;
 
-/**
- * Downloads the main pages' code once the browser is idle after login.
- * The service worker caches them too, but only once it is installed and
- * after the first visit. Skipped when the user asked to save data.
- */
 function preloadPages() {
   const connection = (navigator as { connection?: { saveData?: boolean } })
     .connection;
@@ -60,19 +44,7 @@ function preloadPages() {
   if (pagesPreloaded || connection?.saveData) return;
   pagesPreloaded = true;
   const run = () => {
-    const pages = isAdmin()
-      ? [
-          loadDashboard,
-          loadNodeHub,
-          loadInbound,
-          loadRelay,
-          loadSubscription,
-          loadConfig,
-        ]
-      : [
-          () => import("@/pages/forward"),
-          () => import("@/pages/my-subscription"),
-        ];
+    const pages = [loadDashboard, loadNodeHub, loadTunnel, loadForward, loadConfig];
 
     for (const load of pages) void load().catch(() => {});
   };
@@ -83,33 +55,25 @@ function preloadPages() {
   }, 2000);
 }
 
-const defaultHomePath = () => (isAdmin() ? "/dashboard" : "/forward");
+const defaultHomePath = () => "/dashboard";
 
 const ProtectedRoute = ({
   children,
   useSimpleLayout = false,
   skipLayout = false,
-  adminOnly = false,
 }: {
   children: React.ReactNode;
   useSimpleLayout?: boolean;
   skipLayout?: boolean;
-  adminOnly?: boolean;
 }) => {
   const isH5 = useH5Mode();
   const authenticated = isLoggedIn();
   const { pathname } = useLocation();
 
-  if (!authenticated) {
+  if (!authenticated || !isAdmin()) {
     return <Navigate replace to="/" />;
   }
-  if (adminOnly && !isAdmin()) {
-    return <Navigate replace to="/forward" />;
-  }
 
-  // 如果跳过布局，直接返回子组件
-  // Inside the layout, so the menus still work after a page fails; keyed
-  // by path, so moving to another page clears the error.
   const page = (
     <ErrorBoundary key={pathname}>
       <Suspense fallback={<PageLoadingState message="正在加载..." />}>
@@ -122,16 +86,14 @@ const ProtectedRoute = ({
     return page;
   }
 
-  // 根据模式和页面类型选择布局
   const Layout =
     isH5 && useSimpleLayout ? H5SimpleLayout : isH5 ? H5Layout : AdminLayout;
 
   return <Layout>{page}</Layout>;
 };
 
-// 登录页面路由组件 - 已登录则按角色重定向
 const LoginRoute = () => {
-  const authenticated = isLoggedIn();
+  const authenticated = isLoggedIn() && isAdmin();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -153,13 +115,12 @@ function App() {
   const { effectiveMode } = useThemeContext();
 
   useEffect(() => {
-    if (isLoggedIn()) preloadPages();
+    if (isLoggedIn() && isAdmin()) preloadPages();
   }, [location.pathname]);
 
-  // 全局登录状态监听，当检测到未登录且不在首页时，跳转到首页
   useEffect(() => {
     const handleSessionUpdate = () => {
-      if (!isLoggedIn() && location.pathname !== "/") {
+      if ((!isLoggedIn() || !isAdmin()) && location.pathname !== "/") {
         navigate("/", { replace: true });
       }
     };
@@ -171,7 +132,6 @@ function App() {
     };
   }, [location.pathname, navigate]);
 
-  // 处理自定义背景图片
   useEffect(() => {
     const updateBg = () => {
       const customBg =
@@ -185,9 +145,6 @@ function App() {
         customBg.startsWith("data:") ||
         customBg.startsWith("/") ||
         customBg.startsWith("blob:");
-      // "" and "theme" are the default plain background, as is "wallpaper"
-      // (the built-in picture, since removed) where a panel still has it
-      // saved; anything else is an image URL or a colour.
       const mode =
         !customBg || customBg === "theme" || customBg === "wallpaper"
           ? "plain"
@@ -218,7 +175,6 @@ function App() {
     };
   }, [effectiveMode]);
 
-  // 立即设置页面标题（使用已从缓存读取的配置）
   useEffect(() => {
     document.title = siteConfig.name;
 
@@ -235,9 +191,6 @@ function App() {
     };
   }, []);
 
-  // No key and no exit animation: the layout stays mounted across pages
-  // and the next page mounts (and starts loading) right away, instead of
-  // after the old one has animated out.
   return (
     <Routes location={location}>
       <Route element={<LoginRoute />} path="/" />
@@ -259,7 +212,7 @@ function App() {
       />
       <Route
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute>
             <DashboardPage />
           </ProtectedRoute>
         }
@@ -267,11 +220,19 @@ function App() {
       />
       <Route
         element={
-          <ProtectedRoute adminOnly>
-            <MonitorPage />
+          <ProtectedRoute>
+            <NodePage />
           </ProtectedRoute>
         }
-        path="/monitor"
+        path="/node"
+      />
+      <Route
+        element={
+          <ProtectedRoute>
+            <TunnelPage />
+          </ProtectedRoute>
+        }
+        path="/tunnel"
       />
       <Route
         element={
@@ -283,19 +244,11 @@ function App() {
       />
       <Route
         element={
-          <ProtectedRoute adminOnly>
-            <TunnelPage />
+          <ProtectedRoute>
+            <MonitorPage />
           </ProtectedRoute>
         }
-        path="/tunnel"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <NodePage />
-          </ProtectedRoute>
-        }
-        path="/node"
+        path="/monitor"
       />
       <Route
         element={
@@ -307,47 +260,7 @@ function App() {
       />
       <Route
         element={
-          <ProtectedRoute adminOnly>
-            <InboundPage />
-          </ProtectedRoute>
-        }
-        path="/inbound"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <RelayPage />
-          </ProtectedRoute>
-        }
-        path="/relay"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
-            <SubscriptionPage />
-          </ProtectedRoute>
-        }
-        path="/subscription"
-      />
-      <Route
-        element={
-          <ProtectedRoute>
-            <MySubscriptionPage />
-          </ProtectedRoute>
-        }
-        path="/my-subscription"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly useSimpleLayout={true}>
-            <UserPage />
-          </ProtectedRoute>
-        }
-        path="/user"
-      />
-      <Route
-        element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute useSimpleLayout={true}>
             <ConfigPage />
           </ProtectedRoute>
         }
@@ -355,15 +268,7 @@ function App() {
       />
       <Route
         element={
-          <ProtectedRoute adminOnly useSimpleLayout={true}>
-            <PanelSharingPage />
-          </ProtectedRoute>
-        }
-        path="/panel-sharing"
-      />
-      <Route
-        element={
-          <Navigate replace to={isLoggedIn() ? defaultHomePath() : "/"} />
+          <Navigate replace to={isLoggedIn() && isAdmin() ? defaultHomePath() : "/"} />
         }
         path="*"
       />

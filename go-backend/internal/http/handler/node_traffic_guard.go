@@ -82,10 +82,6 @@ func (h *Handler) syncTrafficGuard(id int64, reconnect bool) error {
 		_, err := h.wsServer.SendCommand(id, "SetTrafficPause", map[string]any{"paused": paused}, 10*time.Second)
 		return err
 	})
-	if err == nil && !paused && !reconnect {
-		// Rebuild from the panel's current desired state, never start every kernel.
-		go h.reconcileNodeKernels(id)
-	}
 	return err
 }
 

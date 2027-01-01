@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Languages, Shield, UserRound, X } from "lucide-react";
+import { Languages, X } from "lucide-react";
 
-import { getDemoRole, switchDemoRole, type DemoRole } from "@/demo";
+
 import { useI18n } from "@/i18n";
 
 const DOCS = "https://bblb-byte.github.io/FLYX-BBLB/guide/install";
 const REPO = "https://github.com/BBLB-Byte/FLYX-BBLB";
 
-/** The demo's floating note: role switch, language toggle, and install link. */
+/** The demo's floating note: language toggle and install link. */
 export function DemoBanner() {
   const [open, setOpen] = useState(true);
   const { isEn, toggleLocale, t } = useI18n();
-  const role: DemoRole = getDemoRole();
+
 
   if (!open) {
     return (
@@ -52,34 +52,6 @@ export function DemoBanner() {
       <p className="leading-relaxed text-default-500">
         {t("数据都是示例，可以随便点；修改不会保存，刷新后还原。")}
       </p>
-
-      {/* Role switcher: experience both admin panel and user portal */}
-      <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-lg bg-default-100 p-0.5">
-        <button
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 font-medium transition-all ${
-            role === "admin"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-default-500 hover:text-foreground"
-          }`}
-          type="button"
-          onClick={() => role !== "admin" && switchDemoRole("admin")}
-        >
-          <Shield className="h-3.5 w-3.5" />
-          <span>{t("管理员")}</span>
-        </button>
-        <button
-          className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 font-medium transition-all ${
-            role === "user"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-default-500 hover:text-foreground"
-          }`}
-          type="button"
-          onClick={() => role !== "user" && switchDemoRole("user")}
-        >
-          <UserRound className="h-3.5 w-3.5" />
-          <span>{t("普通用户")}</span>
-        </button>
-      </div>
 
       <div className="mt-2.5 flex gap-2">
         <a

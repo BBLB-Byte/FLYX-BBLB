@@ -124,12 +124,19 @@ func TestNoUserRemindersAndDailyReport(t *testing.T) {
 		t.Fatalf("user reminders: %v", msgs)
 	}
 
-	// The daily report fires once at its hour.
+	// The daily report fires once at its hour and reports only the retained
+	// server/forwarding scope.
+	exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status)
+		VALUES('report-server', 'report-secret', '203.0.113.1', '1000-2000', ?, 1)`, now.UnixMilli())
+	exec(`INSERT INTO statistics_flow(user_id, flow, total_flow, time, created_time)
+		VALUES(1, ?, ?, ?, ?)`, gb, gb, now.Format("2006-01-02"), now.UnixMilli())
 	exec(`INSERT INTO vite_config(name, value, time) VALUES('notify_daily_hour', ?, 0)`, strconv.Itoa(now.Hour()))
 	h.maybeDailyReport(now)
 	h.maybeDailyReport(now.Add(time.Minute))
 	msgs := sent()
-	if len(msgs) != 1 || msgs[0].Event != notifyEventDailyReport || !strings.Contains(msgs[0].Message, "入站流量") {
+	if len(msgs) != 1 || msgs[0].Event != notifyEventDailyReport ||
+		!strings.Contains(msgs[0].Message, "服务器在线") ||
+		!strings.Contains(msgs[0].Message, "转发流量") {
 		t.Fatalf("daily report: %v", msgs)
 	}
 	if got := mustQueryInt(t, r, `SELECT COUNT(*) FROM vite_config WHERE name = 'notify_daily_last'`); got != 1 {

@@ -1,4 +1,4 @@
-import { getForwardList, getInboundRelays } from "@/api";
+import { getForwardList } from "@/api";
 import { NETWORK_LOST } from "@/api/error-message";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +20,7 @@ export function isLostOrTimedOut(res: { code: number; msg: string }): boolean {
 }
 
 /**
- * Creating a forward on a realm tunnel restarts realm on the entry node.
+ * Creating a forward on a realm tunnel restarts realm on the entry server.
  * When the browser reaches the panel through that same node (or the first
  * realm install outlives an intermediate proxy timeout), the HTTP request
  * can fail even though the forward was committed. Poll once the connection
@@ -102,55 +102,8 @@ export async function forwardUpdatedDespiteDrop(
   return false;
 }
 
-/**
- * Same check for creating an inbound relay backed by a realm port-forward.
- */
-export async function relayCreatedDespiteDrop(
-  res: { code: number; msg: string },
-  inboundId: number,
-  prevMaxId: number,
-  expected: {
-    tunnelId: number;
-    name?: string;
-    inPort?: number;
-  },
-): Promise<boolean> {
-  if (!isLostOrTimedOut(res)) {
-    return false;
-  }
-  const wantName = expected.name?.trim() || "";
-  const wantPort =
-    typeof expected.inPort === "number" && expected.inPort > 0
-      ? expected.inPort
-      : 0;
-
-  for (const wait of RETRY_DELAYS_MS) {
-    await sleep(wait);
-    const list = await getInboundRelays(inboundId);
-
-    if (list.code === 0) {
-      const found = (list.data ?? []).some(
-        (rel) =>
-          rel.id > prevMaxId &&
-          rel.tunnelId === expected.tunnelId &&
-          (!wantName || rel.name === wantName) &&
-          (wantPort === 0 || rel.entries.some((e) => e.Port === wantPort)),
-      );
-
-      if (found) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
 export const FORWARD_CREATE_DROP_NOTICE =
-  "规则已创建成功（保存时连接短暂中断，可能是中转进程重启或正在通过该节点访问面板）";
+  "规则已创建成功（保存时连接短暂中断，可能是中转进程重启或正在通过该服务器访问面板）";
 
 export const FORWARD_UPDATE_DROP_NOTICE =
-  "规则已保存（保存时连接短暂中断，可能是中转进程重启或正在通过该节点访问面板）";
-
-export const RELAY_CREATE_DROP_NOTICE =
-  "中转转发已创建成功（保存时连接短暂中断，可能是中转进程重启或正在通过该节点访问面板）";
+  "规则已保存（保存时连接短暂中断，可能是中转进程重启或正在通过该服务器访问面板）";

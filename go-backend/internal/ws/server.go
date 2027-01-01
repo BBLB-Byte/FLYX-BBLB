@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -129,6 +130,10 @@ type HostFacts struct {
 	Arch           string `json:"arch"`
 	CPUName        string `json:"cpu_name"`
 	Virtualization string `json:"virtualization"`
+	Hostname       string `json:"hostname,omitempty"`
+	Domain         string `json:"domain,omitempty"`
+	IPv4           string `json:"ipv4,omitempty"`
+	IPv6           string `json:"ipv6,omitempty"`
 }
 
 func (s *Server) SetNodeOnlineHook(fn func(nodeID int64)) {
@@ -301,6 +306,11 @@ func (s *Server) handleNode(w http.ResponseWriter, r *http.Request, nodeID int64
 	s.mu.Unlock()
 
 	_ = s.repo.UpdateNodeOnline(nodeID, 1, version, httpVal, tlsVal, socksVal)
+	if v4, v6 := publicRemoteIP(r.RemoteAddr); v4 != "" || v6 != "" {
+		if err := s.repo.FillNodeDetectedAddresses(nodeID, v4, v6, ""); err != nil {
+			log.Printf("fill detected address of node %d: %v", nodeID, err)
+		}
+	}
 	// A restored panel backup may predate the agent's persistent pause.
 	if r.URL.Query().Get("trafficPaused") == "1" {
 		_ = s.repo.UpdateNodeColumns(nodeID, map[string]any{"traffic_paused": true})
@@ -778,4 +788,22 @@ func startKeepalive(cw *connWrap, done <-chan struct{}, validate func() bool) {
 			}
 		}
 	}
+}
+
+// publicRemoteIP returns the globally routable address the Agent connected
+// from. Private and loopback peers are ignored so a local reverse proxy or
+// Docker bridge address is never mistaken for the server's public address.
+func publicRemoteIP(remoteAddr string) (string, string) {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = strings.Trim(remoteAddr, "[]")
+	}
+	ip := net.ParseIP(strings.TrimSpace(host))
+	if ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsMulticast() {
+		return "", ""
+	}
+	if v4 := ip.To4(); v4 != nil {
+		return v4.String(), ""
+	}
+	return "", ip.String()
 }

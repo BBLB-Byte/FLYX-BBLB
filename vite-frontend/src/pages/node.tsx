@@ -29,7 +29,6 @@ import { Progress } from "@/shadcn-bridge/heroui/progress";
 import {
   createNode,
   getNodeList,
-  getInboundList,
   getTunnelList,
   updateNode,
   deleteNode,
@@ -40,7 +39,6 @@ import {
   batchUpgradeNodes,
   getNodeReleases,
   rollbackNode,
-  getPeerRemoteUsageList,
   dismissNodeExpiryReminder,
   probeNodeLatency,
   getNodeMonthTraffic,
@@ -57,18 +55,16 @@ import {
   FilterPills,
   PageHeader,
   PageShell,
-  PageTabs,
   PageToolbar,
   ToolbarButton,
   ToolbarSelect,
   SelectionBar,
   ViewModeSwitch,
 } from "@/components/page-kit";
-import { GroupHeader, groupItems, useCollapsed } from "@/pages/inbound/group";
+import { GroupHeader, groupItems, useCollapsed } from "@/components/group";
 import { getRemoteSyncErrorMessage } from "@/pages/node/display";
 import { NodeTuneModal } from "@/pages/node/tune-modal";
 import { NodeBillingModal } from "@/pages/node/billing-modal";
-import { NodePortMuxModal } from "@/pages/node/port-mux-modal";
 import { copyWithToast } from "@/utils/clipboard";
 import {
   formatNodeRenewalTime,
@@ -165,7 +161,7 @@ export default function NodePage({
   embedded?: boolean;
   /** Pause work while the mounted list is hidden behind monitor details. */
   active?: boolean;
-  /** Bumped by the 节点 page header's 新建节点 when embedded. */
+  /** Bumped by the server page header when embedded. */
   addRequest?: number;
   /** Opens a node's history charts and service monitors. */
   onOpenMonitor?: (nodeId: number) => void;
@@ -184,20 +180,8 @@ export default function NodePage({
     "node-search-keyword-remote",
     "",
   );
-  const [activeTab, setActiveTab] = useLocalStorageState<NodeTab>(
-    "node-active-tab",
-    "local",
-  );
-
-  // Backward-compat: older versions stored extra tab values.
-  useEffect(() => {
-    if (activeTab !== "local" && activeTab !== "remote") {
-      setActiveTab("local");
-    }
-  }, [activeTab, setActiveTab]);
-  const [remoteUsageMap, setRemoteUsageMap] = useState<
-    Record<number, RemoteUsageNode>
-  >({});
+  const [activeTab] = useState<NodeTab>("local");
+  const [remoteUsageMap] = useState<Record<number, RemoteUsageNode>>({});
   const [nodeFilterMode, setNodeFilterMode, resetNodeFilterMode] =
     useLocalStorageState<NodeFilterMode>("node-expiry-filter-mode", "all");
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -210,13 +194,10 @@ export default function NodePage({
   const [rollbackModalOpen, setRollbackModalOpen] = useState(false);
   const [tuneNode, setTuneNode] = useState<Node | null>(null);
   const [billingNode, setBillingNode] = useState<Node | null>(null);
-  const [portMuxNode, setPortMuxNode] = useState<Node | null>(null);
   // The 分组 chip picked above the list ("" = all, "\u0000" = no group).
   const [groupFilter, setGroupFilter] = useState("");
   const [nodeToRollback, setNodeToRollback] = useState<Node | null>(null);
   const [nodeToDelete, setNodeToDelete] = useState<Node | null>(null);
-  const [protocolDisabled, setProtocolDisabled] = useState(false);
-  const [protocolDisabledReason, setProtocolDisabledReason] = useState("");
   const [form, setForm] = useState<NodeForm>({
     id: null,
     name: "",
@@ -259,11 +240,6 @@ export default function NodePage({
     socks: 0,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const isNftablesMode = form.forwardMode === "nftables";
-  const protocolControlsDisabled = protocolDisabled || isNftablesMode;
-  const protocolControlsReason = isNftablesMode
-    ? "nftables 模式不支持 agent 协议开关"
-    : protocolDisabledReason || "等待服务器上线后再设置";
 
   const [selectMode, setSelectMode] = useState(false);
   const [sheetNodeId, setSheetNodeId] = useState<number | null>(null);
@@ -357,24 +333,16 @@ export default function NodePage({
     if (bizLoading.current) return;
     bizLoading.current = true;
     try {
-      const [inRes, tunRes] = await Promise.all([
-        getInboundList().catch(() => null),
-        getTunnelList().catch(() => null),
-      ]);
+      const tunRes = await getTunnelList().catch(() => null);
       const next = new Map<number, NodeBizCount>();
-      const bump = (id: number, key: "inbounds" | "tunnels") => {
+      const bump = (id: number) => {
         if (!id) return;
-        const cur = next.get(id) ?? { inbounds: 0, tunnels: 0 };
+        const cur = next.get(id) ?? { tunnels: 0 };
 
-        cur[key] += 1;
+        cur.tunnels += 1;
         next.set(id, cur);
       };
 
-      if (inRes?.code === 0 && Array.isArray(inRes.data)) {
-        for (const item of inRes.data) {
-          if (!item.external && item.nodeId) bump(item.nodeId, "inbounds");
-        }
-      }
       if (tunRes?.code === 0 && Array.isArray(tunRes.data)) {
         for (const tun of tunRes.data) {
           const seen = new Set<number>();
@@ -392,7 +360,7 @@ export default function NodePage({
               if (n.nodeId) seen.add(n.nodeId);
             }
           }
-          for (const id of seen) bump(id, "tunnels");
+          for (const id of seen) bump(id);
         }
       }
       setBizCounts(next);
@@ -442,26 +410,8 @@ export default function NodePage({
       onNodeOffline: handleNodeOffline,
     });
 
-  const loadRemoteUsage = useCallback(async () => {
-    try {
-      const res = await getPeerRemoteUsageList();
 
-      if (res.code === 0 && Array.isArray(res.data)) {
-        const nextMap: Record<number, RemoteUsageNode> = {};
-
-        (res.data as unknown as RemoteUsageNode[]).forEach((item) => {
-          if (!item || typeof item.nodeId !== "number") return;
-          nextMap[item.nodeId] = item;
-        });
-
-        setRemoteUsageMap(nextMap);
-      }
-    } catch {
-      // ignore remote usage errors in node page
-    }
-  }, []);
-
-  // 加载节点列表
+  // 加载服务器列表
   const nodesLoadingRef = useRef(false);
   // A reload asked for during a silent poll (after an edit) runs after it.
   const nodesReloadRef = useRef(false);
@@ -548,6 +498,7 @@ export default function NodePage({
   const handleWebSocketMessages = useCallback(
     (messages: NodeRealtimeMessage[]) => {
       const progressUpdates: typeof upgradeProgress = {};
+      let connectedNode = false;
 
       for (const { id, type, data } of messages) {
         const nodeId = Number(id);
@@ -557,6 +508,7 @@ export default function NodePage({
           scheduleNodeOffline(nodeId);
         } else if (type === "status" || type === "info" || type === "metric") {
           clearOfflineTimer(nodeId);
+          if (type === "status" && Number(data) === 1) connectedNode = true;
         } else if (type === "upgrade_progress") {
           try {
             const progress = typeof data === "string" ? JSON.parse(data) : data;
@@ -577,8 +529,14 @@ export default function NodePage({
       if (Object.keys(progressUpdates).length > 0) {
         setUpgradeProgress((prev) => ({ ...prev, ...progressUpdates }));
       }
+      // The Agent reports its hostname/address right after connecting. Reload
+      // shortly after the online event so the new server fields appear without
+      // waiting for the regular polling interval.
+      if (connectedNode) {
+        window.setTimeout(() => void loadNodes({ silent: true }), 800);
+      }
     },
-    [clearOfflineTimer, scheduleNodeOffline],
+    [clearOfflineTimer, loadNodes, scheduleNodeOffline],
   );
 
   const { wsConnected, wsConnecting, wsStarting, usingPollingFallback } =
@@ -592,12 +550,8 @@ export default function NodePage({
     }
     // With cached data on screen, reload without the loading state.
     loadNodes({ silent: pageCached(PAGE) });
-    loadRemoteUsage();
-  }, [active, clearAllOfflineTimers, loadNodes, loadRemoteUsage]);
+  }, [active, clearAllOfflineTimers, loadNodes]);
 
-  useEffect(() => {
-    setSelectedIds(new Set());
-  }, [activeTab]);
 
   // Metrics arrive over WebSocket, but cached latency is only in node/list.
   useVisiblePolling(
@@ -715,22 +669,14 @@ export default function NodePage({
     const v6 = form.serverIpV6.trim();
     const host = form.serverHost.trim();
 
-    if (!v4 && !v6 && !host) {
-      const msg = "请至少填写一个 IPv4/IPv6 地址或域名";
-
-      newErrors.serverIpV4 = msg;
-      newErrors.serverIpV6 = msg;
-      newErrors.serverHost = msg;
-    } else {
-      if (v4 && !validateIpv4Literal(v4)) {
-        newErrors.serverIpV4 = "请输入有效的IPv4地址";
-      }
-      if (v6 && !validateIpv6Literal(v6)) {
-        newErrors.serverIpV6 = "请输入有效的IPv6地址";
-      }
-      if (host && !validateHostname(host)) {
-        newErrors.serverHost = "请输入有效的域名/主机名";
-      }
+    if (v4 && !validateIpv4Literal(v4)) {
+      newErrors.serverIpV4 = "请输入有效的IPv4地址";
+    }
+    if (v6 && !validateIpv6Literal(v6)) {
+      newErrors.serverIpV6 = "请输入有效的IPv6地址";
+    }
+    if (host && !validateHostname(host)) {
+      newErrors.serverHost = "请输入有效的域名/主机名";
     }
 
     const portValidation = validatePort(form.port);
@@ -765,14 +711,12 @@ export default function NodePage({
     return Object.keys(newErrors).length === 0;
   };
 
-  // 新增节点
+  // 新增服务器
   const handleAdd = () => {
     setDialogTitle("新增服务器");
     setIsEdit(false);
     setDialogVisible(true);
     resetForm();
-    setProtocolDisabled(true);
-    setProtocolDisabledReason("服务器未在线，等待服务器上线后再设置");
   };
 
   useEffect(() => {
@@ -780,7 +724,7 @@ export default function NodePage({
     // Only a new request opens the dialog.
   }, [addRequest]);
 
-  // 编辑节点
+  // 编辑服务器
   const handleEdit = useCallback((node: Node) => {
     setDialogTitle("编辑服务器");
     setIsEdit(true);
@@ -791,7 +735,8 @@ export default function NodePage({
     const normalizedV6 =
       node.serverIpV6?.trim() || (validateIpv6Literal(legacy) ? legacy : "");
     const normalizedHost =
-      !normalizedV4 && !normalizedV6 && legacy ? legacy : "";
+      node.serverHost?.trim() ||
+      (!normalizedV4 && !normalizedV6 && legacy ? legacy : "");
 
     setForm({
       id: node.id,
@@ -833,20 +778,10 @@ export default function NodePage({
       sshPrivateKey: node.sshConfig?.privateKey || "",
       sshPassphrase: node.sshConfig?.passphrase || "",
       sshSudoMode: node.sshConfig?.sudoMode || "none",
-      http: typeof node.http === "number" ? node.http : 1,
-      tls: typeof node.tls === "number" ? node.tls : 1,
-      socks: typeof node.socks === "number" ? node.socks : 1,
+      http: 0,
+      tls: 0,
+      socks: 0,
     });
-    const offline = node.connectionStatus !== "online";
-
-    setProtocolDisabled(offline || node.forwardMode === "nftables");
-    setProtocolDisabledReason(
-      node.forwardMode === "nftables"
-        ? "nftables 模式不支持 agent 协议开关"
-        : offline
-          ? "服务器未在线，等待服务器上线后再设置"
-          : "",
-    );
     setDialogVisible(true);
   }, []);
 
@@ -856,7 +791,7 @@ export default function NodePage({
     }
   };
 
-  // 删除节点
+  // 删除服务器
   const handleDelete = useCallback((node: Node) => {
     setNodeToDelete(node);
     setDeleteModalOpen(true);
@@ -1058,7 +993,7 @@ export default function NodePage({
     }
   };
 
-  // 回退节点
+  // 回退服务器
   const handleRollbackNode = useCallback((node: Node) => {
     setNodeToRollback(node);
     setRollbackModalOpen(true);
@@ -1100,7 +1035,7 @@ export default function NodePage({
 
     try {
       const apiCall = isEdit ? updateNode : createNode;
-      const { serverHost, correctUpGb, correctDownGb, ...rest } = form;
+      const { correctUpGb, correctDownGb, ...rest } = form;
       const correction =
         correctUpGb.trim() || correctDownGb.trim()
           ? {
@@ -1150,8 +1085,12 @@ export default function NodePage({
         serverIp:
           form.serverIpV4?.trim() ||
           form.serverIpV6?.trim() ||
-          serverHost?.trim() ||
+          form.serverHost?.trim() ||
           "",
+        serverHost: form.serverHost.trim(),
+        http: 0,
+        tls: 0,
+        socks: 0,
       };
 
       const res = await apiCall(data);
@@ -1191,6 +1130,7 @@ export default function NodePage({
                       "",
                     serverIpV4: form.serverIpV4,
                     serverIpV6: form.serverIpV6,
+                    serverHost: form.serverHost,
                     port: form.port,
                     tcpListenAddr: form.tcpListenAddr,
                     udpListenAddr: form.udpListenAddr,
@@ -1443,7 +1383,7 @@ export default function NodePage({
     );
   }, [nodeList]);
 
-  // 根据排序顺序获取节点列表
+  // 根据排序顺序获取服务器列表
   const sortedNodes = useMemo((): Node[] => {
     if (!nodeList || nodeList.length === 0) return [];
 
@@ -1655,7 +1595,6 @@ export default function NodePage({
     let totalUp = 0;
     let totalDown = 0;
     let totalMonthBytes = 0;
-    let totalInbounds = 0;
     let totalTunnels = 0;
 
     for (const n of localNodes) {
@@ -1677,7 +1616,6 @@ export default function NodePage({
       const biz = bizCounts.get(n.id);
 
       if (biz) {
-        totalInbounds += biz.inbounds;
         totalTunnels += biz.tunnels;
       }
     }
@@ -1690,13 +1628,12 @@ export default function NodePage({
       totalUp,
       totalDown,
       totalMonthBytes,
-      totalInbounds,
       totalTunnels,
     };
   }, [localNodes, monthTraffic, bizCounts]);
 
-  const canBatchUpgrade = activeTab === "local";
-  const canUseExpiryFilter = activeTab === "local";
+  const canBatchUpgrade = true;
+  const canUseExpiryFilter = true;
   const hasKeywordSearch = currentSearchKeyword.trim().length > 0;
   const hasActiveFilters =
     nodeFilterMode !== "all" ||
@@ -1758,15 +1695,9 @@ export default function NodePage({
   );
 
   const wide = useWideNodeLayout();
-  const handleOpenInbounds = useCallback(
-    (nodeId: number) => {
-      navigate("/inbound", { state: { nodeId } });
-    },
-    [navigate],
-  );
   const handleOpenTunnels = useCallback(
-    (nodeName: string) => {
-      navigate("/relay", { state: { tab: "tunnels", query: nodeName } });
+    (_nodeName: string) => {
+      navigate("/tunnel");
     },
     [navigate],
   );
@@ -1778,7 +1709,6 @@ export default function NodePage({
       setSheetNodeId,
       setRouteNode,
       setTrendNode,
-      onOpenInbounds: handleOpenInbounds,
       onOpenTunnels: handleOpenTunnels,
     }),
     [
@@ -1788,7 +1718,6 @@ export default function NodePage({
       setSheetNodeId,
       setRouteNode,
       setTrendNode,
-      handleOpenInbounds,
       handleOpenTunnels,
     ],
   );
@@ -1828,27 +1757,9 @@ export default function NodePage({
     <PageShell embedded={embedded}>
       {!embedded && (
         <PageHeader
-          description={tr("装了 agent 的机器：搭建节点和中转、看状态和监控")}
+          description={tr("装了 Agent 的服务器：管理转发入口、出口与实时状态")}
           primary={{ key: "add", label: tr("新建服务器"), onPress: handleAdd }}
           title={tr("服务器")}
-        />
-      )}
-      {remoteNodes.length > 0 && (
-        <PageTabs
-          tabs={[
-            {
-              key: "local",
-              label: tr("本地服务器"),
-              badge: localNodes.length,
-            },
-            {
-              key: "remote",
-              label: tr("远程服务器"),
-              badge: remoteNodes.length,
-            },
-          ]}
-          value={activeTab}
-          onChange={setActiveTab}
         />
       )}
 
@@ -2325,15 +2236,6 @@ export default function NodePage({
                         disabled: !online,
                         onPress: () => setTuneNode(node),
                       },
-                      ...(node.forwardMode !== "nftables"
-                        ? [
-                            {
-                              key: "port-mux",
-                              label: "443 端口复用",
-                              onPress: () => setPortMuxNode(node),
-                            },
-                          ]
-                        : []),
                       {
                         key: "edit",
                         label: "编辑",
@@ -2429,7 +2331,7 @@ export default function NodePage({
           </ActionSheet>
         );
       })()}
-      {/* 新增/编辑节点对话框 */}
+      {/* 新增/编辑服务器对话框 */}
       <NodeFormModal
         dialogTitle={dialogTitle}
         dialogVisible={dialogVisible}
@@ -2437,18 +2339,12 @@ export default function NodePage({
         form={form}
         groups={nodeGroups}
         handleSubmit={handleSubmit}
-        protocolControlsDisabled={protocolControlsDisabled}
-        protocolControlsReason={protocolControlsReason}
         setDialogVisible={setDialogVisible}
         setForm={setForm}
         submitLoading={submitLoading}
       />
 
       <NodeTuneModal node={tuneNode} onClose={() => setTuneNode(null)} />
-      <NodePortMuxModal
-        node={portMuxNode}
-        onClose={() => setPortMuxNode(null)}
-      />
       <NodeBillingModal
         node={billingNode}
         onClose={() => setBillingNode(null)}

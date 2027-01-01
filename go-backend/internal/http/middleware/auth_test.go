@@ -248,7 +248,7 @@ func TestShouldSkipBypassesPublicStatus(t *testing.T) {
 	}
 }
 
-func TestJWTNonAdminAllowlist(t *testing.T) {
+func TestJWTNonAdminBlocked(t *testing.T) {
 	secret := "unit-test-secret"
 	token, err := auth.GenerateToken(2, "alice", 1, secret)
 	if err != nil {
@@ -262,12 +262,12 @@ func TestJWTNonAdminAllowlist(t *testing.T) {
 	})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.OK("pass"))
 	}))
-	// User-scoped path is allowed.
+	// Non-admin accounts are disabled in the private edition.
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/forward/list", nil)
 	req.Header.Set("Authorization", token)
 	res := httptest.NewRecorder()
 	wrapped.ServeHTTP(res, req)
-	assertCodeMsg(t, res, 0, "操作成功")
+	assertCodeMsg(t, res, 403, "权限不足")
 
 	// Admin-only path is refused.
 	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/user/list", nil)

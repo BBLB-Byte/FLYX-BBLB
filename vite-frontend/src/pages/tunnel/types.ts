@@ -9,7 +9,7 @@ export interface ChainTunnel {
   inx?: number; // 转发链序号
   port?: number;
   connectPort?: number;
-  connectIp?: string; // 连接IP（多IP节点指定连接地址）
+  connectIp?: string; // 连接IP（多IP服务器指定连接地址）
 }
 
 export interface BestExitStateItem {
@@ -37,9 +37,9 @@ export interface Tunnel {
   name: string;
   type: number; // 1: 端口转发, 2: 隧道转发
   forwardMode?: "agent" | "nftables";
-  inNodeId: ChainTunnel[]; // 入口节点列表
-  outNodeId?: ChainTunnel[]; // 出口节点列表
-  chainNodes?: ChainTunnel[][]; // 转发链节点列表，二维数组
+  inNodeId: ChainTunnel[]; // 入口服务器列表
+  outNodeId?: ChainTunnel[]; // 出口服务器列表
+  chainNodes?: ChainTunnel[][]; // 转发链服务器列表，二维数组
   inIp: string;
   outIp?: string;
   protocol?: string;
@@ -73,7 +73,7 @@ export interface TunnelForm {
   forwardMode?: "agent" | "nftables";
   inNodeId: ChainTunnel[];
   outNodeId?: ChainTunnel[];
-  chainNodes?: ChainTunnel[][]; // 转发链节点列表，二维数组，外层是跳数，内层是该跳的节点
+  chainNodes?: ChainTunnel[][]; // 转发链服务器列表，二维数组，外层是跳数，内层是该跳的服务器
   flow: number;
   trafficRatio: number;
   inIp: string; // 入口IP

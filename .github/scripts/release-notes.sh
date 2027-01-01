@@ -67,7 +67,7 @@ docker pull $IMAGE_PREFIX/flyx-bblb-panel-frontend:$VERSION
 curl -L https://github.com/$REPO/releases/download/$VERSION/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 \`\`\`
 
-**Node (安装此版本 $VERSION):**
+**Agent (安装此版本 $VERSION):**
 \`\`\`bash
 curl -L https://github.com/$REPO/releases/download/$VERSION/install.sh -o install.sh && chmod +x install.sh && ./install.sh
 \`\`\`
@@ -76,7 +76,7 @@ curl -L https://github.com/$REPO/releases/download/$VERSION/install.sh -o instal
 \`\`\`bash
 # 面板端
 curl -L https://github.com/$REPO/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
-# 节点端
+# Agent 端
 curl -L https://github.com/$REPO/releases/latest/download/install.sh -o install.sh && chmod +x install.sh && ./install.sh
 \`\`\`
 EOF

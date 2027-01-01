@@ -667,4 +667,11 @@ func (h *Handler) storeNodeHostFacts(nodeID int64, f *ws.HostFacts) {
 	if err != nil {
 		log.Printf("store host facts of node %d: %v", nodeID, err)
 	}
+	host := f.Domain
+	if host == "" {
+		host = f.Hostname
+	}
+	if err := h.repo.FillNodeDetectedAddresses(nodeID, f.IPv4, f.IPv6, host); err != nil {
+		log.Printf("store detected address of node %d: %v", nodeID, err)
+	}
 }

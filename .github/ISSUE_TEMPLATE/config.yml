@@ -8,4 +8,4 @@ contact_links:
     about: 安装、升级、各功能的用法
   - name: 常见问题
     url: https://bblb-byte.github.io/FLYX-BBLB/guide/faq
-    about: 节点连不上、延迟、升级失败等常见问题
+    about: 服务器或 Agent 连接、转发、升级失败等常见问题

@@ -1,7 +1,10 @@
 package repo
 
 import (
+	"database/sql"
 	"errors"
+	"net"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -113,6 +116,7 @@ func (r *Repository) ListNodes() ([]map[string]interface{}, error) {
 			"ip":           n.ServerIP, "serverIp": n.ServerIP,
 			"serverIpV4":    nullableString(n.ServerIPV4),
 			"serverIpV6":    nullableString(n.ServerIPV6),
+			"serverHost":    nullableString(n.ServerHost),
 			"extraIPs":      nullableString(n.ExtraIPs),
 			"port":          n.Port,
 			"tcpListenAddr": n.TCPListenAddr,
@@ -150,4 +154,94 @@ func (r *Repository) ListNodes() ([]map[string]interface{}, error) {
 		})
 	}
 	return items, nil
+}
+
+// SetNodeServerHost stores the server's own domain name. An empty string clears it.
+func (r *Repository) SetNodeServerHost(nodeID int64, host string) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	host = normalizeDetectedHost(host)
+	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Updates(map[string]interface{}{
+		"server_host":  sql.NullString{String: host, Valid: host != ""},
+		"updated_time": unixMilliNow(),
+	}).Error
+}
+
+// FillNodeDetectedAddresses fills address fields that are still empty. Values
+// entered by the admin are never overwritten; this is how an Agent can report
+// its own IPv4/IPv6/hostname after installation.
+func (r *Repository) FillNodeDetectedAddresses(nodeID int64, ipv4, ipv6, host string) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	node, err := r.GetNodeByID(nodeID)
+	if err != nil || node == nil {
+		return err
+	}
+	v4 := normalizeDetectedIP(ipv4, false)
+	v6 := normalizeDetectedIP(ipv6, true)
+	h := normalizeDetectedHost(host)
+	updates := map[string]interface{}{}
+	if v4 != "" && strings.TrimSpace(node.ServerIPV4.String) == "" {
+		updates["server_ip_v4"] = sql.NullString{String: v4, Valid: true}
+	}
+	if v6 != "" && strings.TrimSpace(node.ServerIPV6.String) == "" {
+		updates["server_ip_v6"] = sql.NullString{String: v6, Valid: true}
+	}
+	if h != "" && strings.TrimSpace(node.ServerHost.String) == "" {
+		updates["server_host"] = sql.NullString{String: h, Valid: true}
+	}
+	if strings.TrimSpace(node.ServerIP) == "" {
+		switch {
+		case v4 != "":
+			updates["server_ip"] = v4
+		case v6 != "":
+			updates["server_ip"] = v6
+		case h != "":
+			updates["server_ip"] = h
+		}
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	updates["updated_time"] = unixMilliNow()
+	return r.db.Model(&model.Node{}).Where("id = ?", nodeID).Updates(updates).Error
+}
+
+func normalizeDetectedIP(raw string, wantV6 bool) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil {
+		return ""
+	}
+	if wantV6 {
+		if ip.To4() != nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsMulticast() {
+			return ""
+		}
+		return ip.String()
+	}
+	v4 := ip.To4()
+	if v4 == nil || v4.IsLoopback() || v4.IsUnspecified() || v4.IsLinkLocalUnicast() || v4.IsMulticast() {
+		return ""
+	}
+	return v4.String()
+}
+
+func normalizeDetectedHost(raw string) string {
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
+	if host == "" || len(host) > 253 || !strings.Contains(host, ".") {
+		return ""
+	}
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return ""
+		}
+		for _, ch := range label {
+			if (ch < 'a' || ch > 'z') && (ch < '0' || ch > '9') && ch != '-' {
+				return ""
+			}
+		}
+	}
+	return host
 }

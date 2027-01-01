@@ -487,20 +487,12 @@ func (h *Handler) onNodeOnline(nodeID int64) {
 	if node, err := h.getNodeRecord(nodeID); err == nil && (node == nil || node.Status != 1) {
 		return // The next connection will resume any pending reconciliation.
 	}
-	go func() {
-		h.reconcileNodeKernels(nodeID)
-		// Probe once the kernels are restored: earlier, the node's ports
-		// would still look closed.
-		h.scheduleNodeReconnectProbe(nodeID)
-	}()
+	h.scheduleNodeReconnectProbe(nodeID)
 	if !h.startNodeOnlineRedeploy(nodeID, time.Now()) {
 		return
 	}
 	defer h.finishNodeOnlineRedeploy(nodeID)
 
-	// A fresh agent needs a full restore. Shared failures remain persisted and
-	// are retried by maintenance without restarting acknowledged services.
-	h.reconcileSharedNodeRuntime(nodeID)
 	if !h.redeployLocalNodeRuntime(nodeID) {
 		h.scheduleNodeLocalRuntimeRetry(nodeID)
 	} else {
@@ -657,9 +649,7 @@ func (h *Handler) finishNodeOnlineRedeploy(nodeID int64) {
 }
 
 func (h *Handler) redeployNodeRuntimeAfterUpgrade(nodeID int64) bool {
-	sharedOK := h.reconcileSharedNodeRuntime(nodeID)
-	localOK := h.redeployLocalNodeRuntime(nodeID)
-	return sharedOK && localOK
+	return h.redeployLocalNodeRuntime(nodeID)
 }
 
 func (h *Handler) reconcileSharedNodeRuntime(nodeID int64) bool {

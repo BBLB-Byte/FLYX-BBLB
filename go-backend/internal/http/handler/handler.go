@@ -267,15 +267,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/captcha/check", h.checkCaptcha)
 	mux.HandleFunc("/api/v1/captcha/verify", h.captchaVerify)
 	mux.HandleFunc("/api/v1/user/updatePassword", h.updatePassword)
-	mux.HandleFunc("/api/v1/user/list", h.userList)
-	mux.HandleFunc("/api/v1/user/create", h.userCreate)
-	mux.HandleFunc("/api/v1/user/update", h.userUpdate)
-	mux.HandleFunc("/api/v1/user/delete", h.userDelete)
-	mux.HandleFunc("/api/v1/user/reset", h.userResetFlow)
-	mux.HandleFunc("/api/v1/user/package", h.userPackage)
-	mux.HandleFunc("/api/v1/user/subscriptions", h.userSubscriptions)
-	mux.HandleFunc("/api/v1/user/subscription/reset", h.userSubscriptionReset)
-	mux.HandleFunc("/api/v1/user/subscription/traffic", h.userSubscriptionTraffic)
 	mux.HandleFunc("/api/v1/node/list", h.nodeList)
 	mux.HandleFunc("/api/v1/node/create", h.nodeCreate)
 	mux.HandleFunc("/api/v1/node/update", h.nodeUpdate)
@@ -293,72 +284,12 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/node/nftables/test", h.nodeNftablesTest)
 	mux.HandleFunc("/api/v1/node/nftables/reconcile", h.nodeNftablesReconcile)
 	mux.HandleFunc("/api/v1/node/nftables/clear", h.nodeNftablesClear)
-	mux.HandleFunc("/api/v1/node/port-mux/get", h.nodePortMuxGet)
-	mux.HandleFunc("/api/v1/node/port-mux/list", h.nodePortMuxList)
-	mux.HandleFunc("/api/v1/node/port-mux/save", h.nodePortMuxSave)
-	mux.HandleFunc("/api/v1/kernel/capabilities", h.kernelCapabilities)
-	mux.HandleFunc("/api/v1/kernel/list", h.kernelList)
-	mux.HandleFunc("/api/v1/kernel/install", h.kernelInstall)
-	mux.HandleFunc("/api/v1/kernel/versions", h.kernelVersions)
-	mux.HandleFunc("/api/v1/kernel/control", h.kernelControl)
-	mux.HandleFunc("/api/v1/kernel/logs", h.kernelLogs)
-	mux.HandleFunc("/api/v1/inbound/list", h.inboundList)
-	mux.HandleFunc("/api/v1/inbound/create", h.inboundCreate)
-	mux.HandleFunc("/api/v1/inbound/update", h.inboundUpdate)
-	mux.HandleFunc("/api/v1/inbound/delete", h.inboundDelete)
-	mux.HandleFunc("/api/v1/inbound/batch-delete", h.inboundBatchDelete)
-	mux.HandleFunc("/api/v1/inbound/probe", h.inboundProbe)
 	mux.HandleFunc("/api/v1/node/latency/probe", h.nodeLatencyProbe)
 	mux.HandleFunc("/api/v1/node/latency/targets", h.nodeLatencyTargetsSet)
 	mux.HandleFunc("/api/v1/node/latency/history", h.nodeLatencyHistory)
 	mux.HandleFunc("/api/v1/node/route", h.nodeRouteGet)
 	mux.HandleFunc("/api/v1/node/route/probe", h.nodeRouteProbe)
-	mux.HandleFunc("/api/v1/inbound/batch-toggle", h.inboundBatchToggle)
 	mux.HandleFunc("/api/v1/notify/test", h.notifyTest)
-	mux.HandleFunc("/api/v1/subscription/list", h.subscriptionList)
-	mux.HandleFunc("/api/v1/subscription/save", h.subscriptionSave)
-	mux.HandleFunc("/api/v1/subscription/delete", h.subscriptionDelete)
-	mux.HandleFunc("/api/v1/subscription/order", h.subscriptionOrder)
-	mux.HandleFunc("/api/v1/subscription/batch", h.subscriptionBatch)
-	mux.HandleFunc("/api/v1/subscription/reset", h.subscriptionReset)
-	mux.HandleFunc("/api/v1/subscription/reset-traffic", h.subscriptionResetTraffic)
-	mux.HandleFunc("/api/v1/subscription/traffic", h.subscriptionTraffic)
-	mux.HandleFunc("/api/v1/subscription/ip-activity", h.subscriptionIPActivity)
-	mux.HandleFunc("/api/v1/subscription/source/list", h.remoteSourceList)
-	mux.HandleFunc("/api/v1/subscription/source/save", h.remoteSourceSave)
-	mux.HandleFunc("/api/v1/subscription/source/refresh", h.remoteSourceRefresh)
-	mux.HandleFunc("/api/v1/subscription/source/delete", h.remoteSourceDelete)
-	mux.HandleFunc("/api/v1/subscription/preview", h.subscriptionPreview)
-	mux.HandleFunc("/api/v1/subscription/group/list", h.nodeGroupList)
-	mux.HandleFunc("/api/v1/subscription/group/save", h.nodeGroupSave)
-	mux.HandleFunc("/api/v1/subscription/group/delete", h.nodeGroupDelete)
-	mux.HandleFunc("/api/v1/subscription/group/order", h.nodeGroupOrder)
-	mux.HandleFunc("/api/v1/subscription/group/preview", h.nodeGroupPreview)
-	mux.HandleFunc("/api/v1/subscription/template/catalog", h.subscriptionTemplateCatalog)
-	mux.HandleFunc("/api/v1/subscription/template/list", h.subscriptionTemplateList)
-	mux.HandleFunc("/api/v1/subscription/template/check", h.subscriptionTemplateCheck)
-	mux.HandleFunc("/api/v1/subscription/template/save", h.subscriptionTemplateSave)
-	mux.HandleFunc("/api/v1/subscription/template/refresh", h.subscriptionTemplateRefresh)
-	mux.HandleFunc("/api/v1/subscription/template/delete", h.subscriptionTemplateDelete)
-	mux.HandleFunc("/api/v1/subscription/icon-library/list", h.subscriptionIconLibraryList)
-	mux.HandleFunc("/api/v1/subscription/icon-library/icons", h.subscriptionIconLibraryIcons)
-	mux.HandleFunc("/api/v1/subscription/icon-library/save", h.subscriptionIconLibrarySave)
-	mux.HandleFunc("/api/v1/subscription/icon-library/delete", h.subscriptionIconLibraryDelete)
-	mux.HandleFunc("/api/v1/inbound/toggle", h.inboundToggle)
-	mux.HandleFunc("/api/v1/inbound/tags", h.inboundTags)
-	mux.HandleFunc("/api/v1/inbound/split", h.inboundSplitSave)
-	mux.HandleFunc("/api/v1/inbound/reset-traffic", h.inboundResetTraffic)
-	mux.HandleFunc("/api/v1/inbound/regenerate", h.inboundRegenerate)
-	mux.HandleFunc("/api/v1/inbound/share", h.inboundShare)
-	mux.HandleFunc("/api/v1/inbound/import", h.inboundImport)
-	mux.HandleFunc("/api/v1/inbound/external/update", h.inboundExternalUpdate)
-	mux.HandleFunc("/api/v1/inbound/sub/info", h.inboundSubInfo)
-	mux.HandleFunc("/api/v1/inbound/relay/list", h.inboundRelayList)
-	mux.HandleFunc("/api/v1/inbound/relay/create", h.inboundRelayCreate)
-	mux.HandleFunc("/api/v1/inbound/relay/update", h.inboundRelayUpdate)
-	mux.HandleFunc("/api/v1/inbound/relay/delete", h.inboundRelayDelete)
-	mux.HandleFunc("/api/v1/inbound/relay/probe", h.inboundRelayProbe)
-	mux.HandleFunc("/api/v1/open_api/sub/", h.openSubscription)
 	mux.HandleFunc(ghMirrorPath, h.githubMirror)
 	mux.HandleFunc("/api/v1/tunnel/list", h.tunnelList)
 	mux.HandleFunc("/api/v1/tunnel/create", h.tunnelCreate)
@@ -392,22 +323,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/forward/batch-resume", h.forwardBatchResume)
 	mux.HandleFunc("/api/v1/forward/batch-redeploy", h.forwardBatchRedeploy)
 	mux.HandleFunc("/api/v1/forward/batch-change-tunnel", h.forwardBatchChangeTunnel)
-	mux.HandleFunc("/api/v1/tunnel/user/tunnel", h.userTunnelVisibleList)
-	mux.HandleFunc("/api/v1/open_api/sub_store", h.openAPISubStore)
-	mux.HandleFunc("/api/v1/federation/share/list", h.federationShareList)
-	mux.HandleFunc("/api/v1/federation/share/create", h.federationShareCreate)
-	mux.HandleFunc("/api/v1/federation/share/update", h.federationShareUpdate)
-	mux.HandleFunc("/api/v1/federation/share/delete", h.federationShareDelete)
-	mux.HandleFunc("/api/v1/federation/share/reset-flow", h.federationShareResetFlow)
-	mux.HandleFunc("/api/v1/federation/share/remote-usage/list", h.federationRemoteUsageList)
-	mux.HandleFunc("/api/v1/federation/connect", h.authPeer(h.federationConnect))
-	mux.HandleFunc("/api/v1/federation/tunnel/create", h.authPeer(h.federationTunnelCreate))
-	mux.HandleFunc("/api/v1/federation/runtime/reserve-port", h.authPeer(h.federationRuntimeReservePort))
-	mux.HandleFunc("/api/v1/federation/runtime/apply-role", h.authPeer(h.federationRuntimeApplyRole))
-	mux.HandleFunc("/api/v1/federation/runtime/release-role", h.authPeer(h.federationRuntimeReleaseRole))
-	mux.HandleFunc("/api/v1/federation/runtime/diagnose", h.authPeer(h.federationRuntimeDiagnose))
-	mux.HandleFunc("/api/v1/federation/runtime/command", h.authPeer(h.federationRuntimeCommand))
-	mux.HandleFunc("/api/v1/federation/node/import", h.nodeImport)
 
 	mux.HandleFunc("/api/v1/node/traffic/month", h.nodeTrafficMonth)
 	mux.HandleFunc("/api/v1/node/traffic/history", h.nodeTrafficHistory)
@@ -496,6 +411,10 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if user.Status == 0 {
 		response.WriteJSON(w, response.ErrDefault("账号被停用"))
+		return
+	}
+	if user.RoleID != 0 {
+		response.WriteJSON(w, response.ErrDefault("FLYX-BBLB 私人版仅允许管理员登录"))
 		return
 	}
 	if user.RoleID == 0 && h.adminPasswordLoginDisabled() {
@@ -1417,26 +1336,6 @@ func (h *Handler) backupImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.reconcileAllKernelsAfterImport(result, &req.BackupData)
-
 	result.AutoBackup = autoBackup
 	response.WriteJSON(w, response.OK(result))
-}
-
-// reconcileAllKernelsAfterImport pushes restored kernels to the nodes that
-// are online (they have no applied config yet); the rest get it when they
-// reconnect.
-func (h *Handler) reconcileAllKernelsAfterImport(result *repo.ImportResult, backup *repo.BackupData) {
-	if result.InboundsImported == 0 && (backup.Inbounds == nil || len(backup.Inbounds.Kernels) == 0) {
-		return
-	}
-	go func() {
-		nodeIDs, err := h.repo.ListKernelNodeIDs()
-		if err != nil {
-			return
-		}
-		for _, nodeID := range nodeIDs {
-			h.reconcileNodeKernels(nodeID)
-		}
-	}()
 }

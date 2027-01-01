@@ -25,12 +25,10 @@ export type NodeSortMode =
   | "name_asc";
 
 export interface NodeBizCount {
-  inbounds: number;
   tunnels: number;
 }
 
 export interface NodeViewCallbacks extends NodeRowActions {
-  onOpenInbounds: (nodeId: number) => void;
   onOpenTunnels: (nodeName: string) => void;
 }
 
@@ -230,7 +228,6 @@ const NodeCardBody = memo(function NodeCardBody({
   ];
 
   const monthTotalBytes = getNodeMonthBytes(month);
-  const inboundCount = biz?.inbounds ?? 0;
   const tunnelCount = biz?.tunnels ?? 0;
 
   return (
@@ -404,16 +401,6 @@ const NodeCardBody = memo(function NodeCardBody({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          {!isRemote && inboundCount > 0 && (
-            <button
-              className="rounded-md bg-default-100 px-1.5 py-0.5 text-[11px] font-medium text-default-700 transition-colors hover:bg-default-200 hover:text-foreground"
-              title={t("查看此服务器上的入站节点")}
-              type="button"
-              onClick={() => actions.onOpenInbounds(node.id)}
-            >
-              {t("{count} 入站", { count: inboundCount })}
-            </button>
-          )}
           {tunnelCount > 0 && (
             <button
               className="rounded-md bg-default-100 px-1.5 py-0.5 text-[11px] font-medium text-default-700 transition-colors hover:bg-default-200 hover:text-foreground"
@@ -430,7 +417,6 @@ const NodeCardBody = memo(function NodeCardBody({
             </Chip>
           )}
           {!isRemote &&
-            inboundCount === 0 &&
             tunnelCount === 0 &&
             !showExpiry && (
               <span className="text-[11px] text-default-400">
@@ -608,15 +594,6 @@ export function NodeTable({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="inline-flex items-center gap-1.5">
-                    {!isRemote && (biz?.inbounds ?? 0) > 0 && (
-                      <button
-                        className="rounded bg-default-100 px-1.5 py-0.5 text-[11px] text-default-700 hover:bg-default-200"
-                        type="button"
-                        onClick={() => actions.onOpenInbounds(node.id)}
-                      >
-                        {t("{count} 入站", { count: biz?.inbounds ?? 0 })}
-                      </button>
-                    )}
                     {(biz?.tunnels ?? 0) > 0 && (
                       <button
                         className="rounded bg-default-100 px-1.5 py-0.5 text-[11px] text-default-700 hover:bg-default-200"
@@ -626,8 +603,7 @@ export function NodeTable({
                         {t("{count} 隧道", { count: biz?.tunnels ?? 0 })}
                       </button>
                     )}
-                    {(biz?.inbounds ?? 0) === 0 &&
-                      (biz?.tunnels ?? 0) === 0 && (
+                    {(biz?.tunnels ?? 0) === 0 && (
                         <span className="text-default-400">—</span>
                       )}
                   </div>

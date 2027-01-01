@@ -38,8 +38,6 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Test API skill installer
-        run: node --test ../skills/flyx-bblb-api/install.test.cjs
 
       - name: Install pnpm
         run: npm install -g pnpm@10.28.1

@@ -191,8 +191,8 @@ func TestAdminPasswordLoginCanBeDisabledOnlyWithGithub(t *testing.T) {
 	if out := githubPost(t, router, "", "/api/v1/user/login", `{"username":"admin_user","password":"wrong"}`); strings.Contains(out.Msg, "禁止") {
 		t.Fatal("a wrong password must not reveal the account is an admin")
 	}
-	if out := userLogin(); out.Code != 0 {
-		t.Fatalf("normal user password login must remain allowed: %+v", out)
+	if out := userLogin(); out.Code == 0 {
+		t.Fatalf("normal user password login must be disabled in the private edition: %+v", out)
 	}
 	methods := func() map[string]bool {
 		t.Helper()
@@ -204,8 +204,8 @@ func TestAdminPasswordLoginCanBeDisabledOnlyWithGithub(t *testing.T) {
 		}
 		return m
 	}
-	if m := methods(); m["password"] || !m["github"] || !m["userPassword"] {
-		t.Fatalf("with admin password login off and active users, expected password=false, github=true, userPassword=true: %v", m)
+	if m := methods(); m["password"] || !m["github"] || m["userPassword"] {
+		t.Fatalf("with admin password login off, expected password=false, github=true, userPassword=false: %v", m)
 	}
 	if out := githubPost(t, router, admin, "/api/v1/user/github/unbind", `{"password":"admin_user"}`); out.Code == 0 {
 		t.Fatal("an admin must not unbind while admin password login is off")

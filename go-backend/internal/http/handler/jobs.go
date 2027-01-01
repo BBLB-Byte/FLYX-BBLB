@@ -21,27 +21,21 @@ func (h *Handler) StartBackgroundJobs() {
 	ctx, cancel := context.WithCancel(context.Background())
 	queue := newNodeReconnectProbeQueue()
 	h.reconnectProbes = queue
-	h.jobsWG.Add(1)
 	h.jobsCancel = cancel
 	h.jobsCtx = ctx
 	h.jobsStarted = true
-	h.jobsWG.Add(17)
+	h.jobsWG.Add(13)
 	h.jobsMu.Unlock()
 
 	go h.runTrafficGuards(ctx)
-	go h.runDailyMaintenanceLoop(ctx)
 	go h.runNodeRenewalCycleLoop(ctx)
 	go h.runMetricsIngestion(ctx)
 	go h.runHealthChecks(ctx)
 	go h.runTunnelQualityProber(ctx)
 	go h.runEntryFailoverLoop(ctx)
 	go h.runNftablesTrafficCollectLoop(ctx)
-	go h.runFederationCleanupRetryLoop(ctx)
-	go h.runKernelStatusLoop(ctx)
 	go h.runReachProbeLoop(ctx)
 	go h.runNotifyLoop(ctx)
-	go h.runSubscriptionLoop(ctx)
-	go h.runRemoteSourceLoop(ctx)
 	go h.runGistBackupLoop(ctx)
 	go h.runNodeUptimeLoop(ctx)
 	go h.runNodeRegionLoop(ctx)
@@ -49,28 +43,6 @@ func (h *Handler) StartBackgroundJobs() {
 		defer h.jobsWG.Done()
 		h.runNodeReconnectProbes(ctx, queue, 5*time.Second)
 	}()
-}
-
-func (h *Handler) runFederationCleanupRetryLoop(ctx context.Context) {
-	defer h.jobsWG.Done()
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-		if err := h.retryPendingFederationRuntimeCleanup(); err != nil {
-			log.Printf("federation cleanup remains pending: %v", err)
-		}
-		h.retryPendingPeerShareOperations()
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
 }
 
 func (h *Handler) retryPendingPeerShareOperations() {
@@ -182,65 +154,6 @@ func (h *Handler) runNftablesStartupReconcile(ctx context.Context) {
 		if err := h.syncNftablesNode(node.NodeID); err != nil {
 			log.Printf("nftables startup reconcile failed node_id=%d err=%v", node.NodeID, err)
 		}
-	}
-}
-
-func (h *Handler) runDailyMaintenanceLoop(ctx context.Context) {
-	defer h.jobsWG.Done()
-
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-		h.runResetAndExpiryJob(time.Now())
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
-func durationUntilNextDailyMaintenance(now time.Time) time.Duration {
-	next := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 5, 0, now.Location())
-	if !next.After(now) {
-		next = next.Add(24 * time.Hour)
-	}
-	return next.Sub(now)
-}
-
-func (h *Handler) runResetAndExpiryJob(now time.Time) {
-	if h == nil || h.repo == nil {
-		return
-	}
-
-	h.resetMonthlyFlow(now)
-	h.pauseExpiredUsersForwards(now.UnixMilli())
-}
-
-func (h *Handler) resetMonthlyFlow(now time.Time) {
-	if err := h.repo.RollMonthlyFlows(now); err != nil {
-		log.Printf("monthly flow reset failed: %v", err)
-		return
-	}
-	users, err := h.repo.ListUsersWithQuotaPausedForwards()
-	if err != nil {
-		log.Printf("list quota-paused forwards failed: %v", err)
-		return
-	}
-	for i := range users {
-		if isUserForwardFlowExceeded(&users[i]) {
-			continue
-		}
-		// Recheck eligibility under the same lock as manual control. An
-		// offline forward retains its marker for the next maintenance run.
-		h.quotaControlMu.Lock()
-		h.resumeUserPausedForwards(users[i].ID)
-		h.quotaControlMu.Unlock()
 	}
 }
 
