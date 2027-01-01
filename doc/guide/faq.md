@@ -1,6 +1,6 @@
 # 常见问题
 
-想先看看面板长什么样，可以打开 [在线演示](https://a-1024.github.io/flyx/demo/)。这里没找到答案的话，可以到 [Telegram 交流群](https://t.me/flyx_chat) 问，或者在 GitHub [提交 issue](https://github.com/A-1024/flyx/issues/new/choose)。
+想先看看面板长什么样，可以打开 [在线演示](https://bblb-byte.github.io/FLYX-BBLB/demo/)。这里没找到答案的话，可以到 [Telegram 交流群](https://github.com/BBLB-Byte/FLYX-BBLB/issues) 问，或者在 GitHub [提交 issue](https://github.com/BBLB-Byte/FLYX-BBLB/issues/new/choose)。
 
 ## 面板
 
@@ -15,7 +15,7 @@
 ### 面板无法访问 (Connection Refused)？
 1. 检查防火墙是否放行了前端端口（默认 `6366`）。
 2. 检查容器是否正常运行: `docker ps`。
-3. 查看容器日志: `docker logs flux-panel-backend` 或 `docker logs vite-frontend`。
+3. 查看容器日志: `docker logs flyx-bblb-panel-backend` 或 `docker logs flyx-bblb-panel-frontend`。
 
 ### 用 IP 访问时复制失败
 
@@ -32,17 +32,17 @@
 
 ### Docker Compose 安装后提示“服务器地址不能为空”？
 
-这表示 agent 已读到 `config.json`，但其中的 `addr` 为空。容器启动时会将 `FLYX_AGENT_ADDR` 环境变量写入这个字段；面板生成安装命令时，这个变量来自 **设置 → 基本 → 面板后端地址**。
+这表示 agent 已读到 `config.json`，但其中的 `addr` 为空。容器启动时会将 `FLYX_BBLB_AGENT_ADDR` 环境变量写入这个字段；面板生成安装命令时，这个变量来自 **设置 → 基本 → 面板后端地址**。
 
 1. 在面板填写并保存 **面板后端地址**，格式为节点服务器能访问的 `IP:端口` 或 `域名:端口`（后端默认端口 `6365`）。
 2. 回到 **服务器** 页，对同一个服务器重新点击 **安装 → Docker Compose → 复制**，在节点服务器上完整执行新命令。只修改面板设置或重启原容器，不会更新旧 Compose 文件里的空地址。
-3. 执行 `docker logs --tail 50 flyx-agent`，确认出现“配置加载成功”并检查面板中的服务器是否在线。
+3. 执行 `docker logs --tail 50 flyx-bblb-agent`，确认出现“配置加载成功”并检查面板中的服务器是否在线。
 
-也可以手动编辑 `/opt/docker/flyx-agent/docker-compose.yaml`，将 `environment` 下的 `FLYX_AGENT_ADDR`、`FLUX_AGENT_ADDR` 都改为正确的面板后端地址，再执行：
+也可以手动编辑 `/opt/docker/flyx-bblb-agent/docker-compose.yaml`，将 `environment` 下的 `FLYX_BBLB_AGENT_ADDR` 改为正确的面板后端地址，再执行：
 
 ```bash
-docker compose -f /opt/docker/flyx-agent/docker-compose.yaml up -d --force-recreate
-docker logs --tail 50 flyx-agent
+docker compose -f /opt/docker/flyx-bblb-agent/docker-compose.yaml up -d --force-recreate
+docker logs --tail 50 flyx-bblb-agent
 ```
 
 如果地址已经正确，先确认实际启动的容器使用了这份 Compose 文件。排查时只分享地址字段，不要贴出包含节点密钥的完整配置。
@@ -50,8 +50,8 @@ docker logs --tail 50 flyx-agent
 ### 服务器显示离线？
 1. 检查服务器与面板服务器之间的网络连通性。
 2. 确认在服务器端安装时输入的 **面板地址** 和 **密钥** 是否正确。
-3. 检查服务器端服务状态：`systemctl status flyx-agent`（Alpine 用 `rc-service flyx-agent status`；3.4.0 之前安装的节点是 `flux_agent`）。
-4. 查看服务器端日志：`journalctl -u flyx-agent -f`。
+3. 检查服务器端服务状态：`systemctl status flyx-bblb-agent`（Alpine 用 `rc-service flyx-bblb-agent status`）。
+4. 查看服务器端日志：`journalctl -u flyx-bblb-agent -f`。
 
 ### 部署或升级服务器提示 “API rate limit exceeded”？
 
@@ -135,5 +135,5 @@ Xray 26.7.11 起，Reality 未设置“最低客户端版本”时默认只接�
 
 ### PostgreSQL 容器启动失败？
 1. 检查 `POSTGRES_PASSWORD` 是否已设置（不能为空）。
-2. 查看容器日志：`docker logs flux-panel-postgres`。
-3. 如果是首次启动后修改了密码，需要删除旧的数据卷重新初始化：`docker volume rm postgres_data`。
+2. 查看容器日志：`docker logs flyx-bblb-panel-postgres`。
+3. 如果是首次启动后修改了密码，需要删除旧的数据卷重新初始化：`docker volume rm flyx-bblb-postgres-data`。

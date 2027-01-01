@@ -49,11 +49,11 @@ var (
 	defaultManagerOnce sync.Once
 )
 
-// Default uses FLYX_KERNEL_DIR (legacy FLVX_KERNEL_DIR is accepted), or
+// Default uses FLYX_BBLB_KERNEL_DIR (legacy FLVX_KERNEL_DIR is accepted), or
 // the kernels directory alongside the running agent.
 func Default() *Manager {
 	defaultManagerOnce.Do(func() {
-		dir := strings.TrimSpace(identity.Env("FLYX_KERNEL_DIR", "FLVX_KERNEL_DIR"))
+		dir := strings.TrimSpace(identity.Env("FLYX_BBLB_KERNEL_DIR", "FLVX_KERNEL_DIR"))
 		if dir == "" {
 			dir = filepath.Join(identity.DataDir(), "kernels")
 		}
@@ -222,7 +222,7 @@ func (m *Manager) syncNft() error {
 	var guarded []*instance
 	for _, inst := range m.instances {
 		if logIt {
-			inst.logs.add("[flyx] nftables 规则同步失败: " + err.Error())
+			inst.logs.add("[flyx-bblb] nftables 规则同步失败: " + err.Error())
 		}
 		if !inst.req.Enabled {
 			continue
@@ -256,12 +256,12 @@ func (m *Manager) ensureBinary(inst *instance, label string, d *Download, dir st
 		if bad == nil {
 			return path, nil
 		}
-		inst.logs.add(fmt.Sprintf("[flyx] 已安装的 %s 无法在本机运行（%v），重新安装", label, bad))
+		inst.logs.add(fmt.Sprintf("[flyx-bblb] 已安装的 %s 无法在本机运行（%v），重新安装", label, bad))
 		if err := os.RemoveAll(dir); err != nil {
 			return "", fmt.Errorf("删除无法运行的 %s 失败: %v", label, err)
 		}
 	}
-	inst.logs.add(fmt.Sprintf("[flyx] 安装 %s", label))
+	inst.logs.add(fmt.Sprintf("[flyx-bblb] 安装 %s", label))
 	if err := install(d, dir); err != nil {
 		return "", fmt.Errorf("安装 %s 失败: %v", label, err)
 	}
@@ -269,7 +269,7 @@ func (m *Manager) ensureBinary(inst *instance, label string, d *Download, dir st
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("安装的 %s 无法在本机运行: %v", label, bad)
 	}
-	inst.logs.add(fmt.Sprintf("[flyx] %s 安装完成", label))
+	inst.logs.add(fmt.Sprintf("[flyx-bblb] %s 安装完成", label))
 	return path, nil
 }
 
@@ -469,7 +469,7 @@ func (m *Manager) setErr(inst *instance, err error) {
 	m.mu.Lock()
 	inst.err = err.Error()
 	m.mu.Unlock()
-	inst.logs.add("[flyx] " + err.Error())
+	inst.logs.add("[flyx-bblb] " + err.Error())
 }
 
 // startProcesses launches every process of the instance's current request.

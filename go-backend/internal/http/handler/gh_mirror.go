@@ -56,7 +56,7 @@ func ghMirrorRepos() map[string]bool {
 	}
 }
 
-var ghMirrorSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+var ghMirrorSegment = regexp.MustCompile(`^[^\x00-\x20\x7f/\\?#]+$`)
 
 // ghMirrorUpstream names the GitHub resource a request asks for.
 type ghMirrorUpstream struct {
@@ -325,7 +325,7 @@ func ghMirrorCacheDir() string {
 	if p := strings.TrimSpace(os.Getenv("DB_PATH")); p != "" {
 		return filepath.Join(filepath.Dir(p), "github-cache")
 	}
-	return filepath.Join(os.TempDir(), "flyx-github-cache")
+	return filepath.Join(os.TempDir(), "flyx-bblb-github-cache")
 }
 
 // ghMirrorFetch returns the cached file for up, downloading it when missing

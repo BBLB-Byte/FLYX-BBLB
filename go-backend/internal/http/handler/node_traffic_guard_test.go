@@ -21,13 +21,13 @@ func TestTrafficGuardPeriodAndAcknowledgment(t *testing.T) {
 		t.Fatal("unlimited guard must be rejected")
 	}
 	update["trafficQuotaGb"] = 5
-	if err := r.UpdateNodeOnline(id, 1, "v3.12.2 (linux/amd64)", 0, 0, 0); err != nil {
+	if err := r.UpdateNodeOnline(id, 1, "v0.9.0 (linux/amd64)", 0, 0, 0); err != nil {
 		t.Fatal(err)
 	}
-	if res := postNodeChange(t, h.nodeUpdate, update); res.Code == 0 || !strings.Contains(res.Msg, "3.12.3") {
+	if res := postNodeChange(t, h.nodeUpdate, update); res.Code == 0 || !strings.Contains(res.Msg, "1.0.0") {
 		t.Fatal("old agent accepted")
 	}
-	if err := r.UpdateNodeOnline(id, 1, "3.12.3 (linux/amd64)", 0, 0, 0); err != nil {
+	if err := r.UpdateNodeOnline(id, 1, "1.0.0 (linux/amd64)", 0, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	if res := postNodeChange(t, h.nodeUpdate, update); res.Code != 0 {

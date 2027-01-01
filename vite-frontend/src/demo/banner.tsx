@@ -4,8 +4,8 @@ import { Languages, Shield, UserRound, X } from "lucide-react";
 import { getDemoRole, switchDemoRole, type DemoRole } from "@/demo";
 import { useI18n } from "@/i18n";
 
-const DOCS = "https://a-1024.github.io/flyx/guide/install";
-const REPO = "https://github.com/A-1024/flyx";
+const DOCS = "https://bblb-byte.github.io/FLYX-BBLB/guide/install";
+const REPO = "https://github.com/BBLB-Byte/FLYX-BBLB";
 
 /** The demo's floating note: role switch, language toggle, and install link. */
 export function DemoBanner() {
@@ -28,7 +28,7 @@ export function DemoBanner() {
   return (
     <div className="fixed bottom-[calc(5rem+var(--safe-area-bottom))] right-3 z-[60] w-[min(21rem,calc(100vw-24px))] rounded-2xl border border-divider bg-content1/95 p-3.5 text-xs shadow-xl backdrop-blur-md lg:bottom-4">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{t("FLYX 在线演示")}</span>
+        <span className="text-sm font-semibold">{t("FLYX-BBLB 在线演示")}</span>
         <div className="flex items-center gap-1">
           <button
             aria-label={isEn ? "切换到中文" : "Switch to English"}
@@ -88,7 +88,7 @@ export function DemoBanner() {
           rel="noreferrer"
           target="_blank"
         >
-          {t("安装 FLYX")}
+          {t("安装 FLYX-BBLB")}
         </a>
         <a
           className="flex items-center justify-center rounded-lg border border-divider px-3 py-1.5 font-medium text-default-600 transition-colors hover:bg-default-100 hover:text-foreground"

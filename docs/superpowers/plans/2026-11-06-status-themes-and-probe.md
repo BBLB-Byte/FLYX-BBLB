@@ -1,8 +1,8 @@
 # 状态页主题与探针：分期计划
 
 目标：状态页做成可换主题（参考 [monitor](https://github.com/monitor-probe/monitor) 的公开页主题），
-内置「FLYX 默认」主题，再把 [LuminaPlus](https://github.com/kure29/Monitor-Theme-LuminaPlus)
-重构一份适配 FLYX 的版本；探针（agent 上报的数据）参考 monitor 补齐，让主题有数据可展示。
+内置「FLYX-BBLB 默认」主题，再把 [LuminaPlus](https://github.com/kure29/Monitor-Theme-LuminaPlus)
+重构一份适配 FLYX-BBLB 的版本；探针（agent 上报的数据）参考 monitor 补齐，让主题有数据可展示。
 
 新对话接手时：先读本文件和 `doc/guide/status-theme-dev.md`（主题包格式与公开接口），
 再看「当前状态」一节，从第一个未勾选的期开始。每期做完更新本文件的勾选和备注。
@@ -13,7 +13,7 @@
 - [x] 第二期：探针补齐 + 公开历史接口 + 主题设置（计划随 3.8.0 发布）
   - [x] 2A 探针 + 历史接口 + 默认主题详情页（PR #216，已合并）
   - [x] 2B 主题设置（PR #217，已合并）
-- [x] 第三期：LuminaPlus for FLYX（kure29/Flyx-Theme-LuminaPlus v1.0.0，已发布）
+- [x] 第三期：LuminaPlus for FLYX-BBLB（kure29/Flyx-Theme-LuminaPlus v1.0.0，已发布）
 - [ ] 默认主题改版：shadcn/ui 风格小卡片 + 列表切换，公开接口加回程线路（分支 `feat/status-theme-shadcn`，计划随 3.9.0 发布）
 - [ ] 第四期（可选）：节点公开字段（分组、地区、公开备注、价格与账单）
 
@@ -22,9 +22,9 @@
 - 状态页由**后端**提供：`/status/` 下返回当前所选主题，内置主题用 `go:embed` 打进 paneld；
   安装的主题放在数据目录 `themes/<short>/`（`STATUS_THEMES_DIR` 可改）。
 - 主题包与 monitor 相同的结构：`theme.json` + `preview.png`（可选）+ `dist/`；
-  `theme.json` 多一个必填的 `flyxApi`（公开接口版本，当前 1），`short` 不能是 `default`。
-  monitor 的主题不能直接装：接口是 FLYX 自己的。
-- 不在后端模拟 monitor 的接口（接口面太大、随 monitor 改版而变）；主题改用 FLYX 接口。
+  `theme.json` 多一个必填的 `flyxBblbApi`（公开接口版本，当前 1），`short` 不能是 `default`。
+  monitor 的主题不能直接装：接口是 FLYX-BBLB 自己的。
+- 不在后端模拟 monitor 的接口（接口面太大、随 monitor 改版而变）；主题改用 FLYX-BBLB 接口。
 - 主题设置用 `theme.json` 的 `config` 声明，格式照搬 monitor（`string/text/number/boolean/select/title`），
   后台按声明画表单；主题**不**自带设置页（避免主题碰管理员 token）。
 - 接口有破坏性变化时把 `statustheme.APIVersion` 加 1；只加字段不加版本。
@@ -47,7 +47,7 @@
 ## 第二期：探针补齐 + 公开历史接口 + 主题设置
 
 分两个 PR：**2A** 探针 + 历史接口 + 默认主题详情页（需要升级 agent），**2B** 主题设置（只升级面板）。
-接口都是新增字段 / 新增路径，`flyxApi` 仍为 1。
+接口都是新增字段 / 新增路径，`flyxBblbApi` 仍为 1。
 
 ### 2A-1 agent 上报（参考 monitor agent 的 facts + report 两类数据）
 
@@ -122,24 +122,24 @@ uptime、累计收发字节（除 `lo*` 外所有网卡）、CPU/内存/磁盘�
 ### 不做 / 以后再说
 
 - SSE 实时推送：现在每 10 秒轮询，后端 5 秒缓存，够用；LuminaPlus 需要秒级时再做。
-- 网卡和磁盘统计口径：monitor 不统计 docker、veth、br-、tun、wg 等虚拟网卡，磁盘统计所有真实分区；FLYX 现在除 `lo` 外都算、磁盘只看 `/`。
+- 网卡和磁盘统计口径：monitor 不统计 docker、veth、br-、tun、wg 等虚拟网卡，磁盘统计所有真实分区；FLYX-BBLB 现在除 `lo` 外都算、磁盘只看 `/`。
   改口径会改变每台服务器的流量统计（`node_traffic`，影响本月流量和相关提醒），**第二期不改**，要改需单独决定。
 
-## 第三期：LuminaPlus for FLYX
+## 第三期：LuminaPlus for FLYX-BBLB
 
 - 新仓库（建议 `kure29/Flyx-Theme-LuminaPlus`，需要用户在 GitHub 上创建并授权给会话），
   从 `kure29/Monitor-Theme-LuminaPlus` 起步，保留 MIT 许可和原作者署名（原版来自 Komari-Theme-LuminaPlus）。
 - 改动范围，尽量只动数据层，组件少改，方便以后同步原版界面：
-  - `src/services/api.ts`、`src/types/models.ts`：换成 FLYX 接口的适配层（`/public/status`、历史接口、theme-config），
-    把 FLYX 数据映射成主题内部的 `NodeInfo` / `NodeRealtime` / `LoadRecord` 等结构。
+  - `src/services/api.ts`、`src/types/models.ts`：换成 FLYX-BBLB 接口的适配层（`/public/status`、历史接口、theme-config），
+    把 FLYX-BBLB 数据映射成主题内部的 `NodeInfo` / `NodeRealtime` / `LoadRecord` 等结构。
   - 去掉 monitor 专有部分：`/api/ws`、Ping 任务分配、模拟延迟（`useFakePing`、`SimulatedPingBadge`）、
     自带的 `ThemeManage` 设置页（改为 `theme.json` 的 `config` 声明）、登录相关（`useAuth`）。
-  - `vite.config.ts` 设 `base: "/status/"`，router basename `/status`；开发代理 `/api` 到 FLYX 后端。
-  - 地区：FLYX 没有 region 字段，从节点名开头的国旗 emoji 推断（第四期有字段后改用字段）。
-  - FLYX 没有的数据（价格、账单、标签、流量配额等）沿用原版「没数据自动隐藏」的逻辑。
-- `theme.json`：`short: "luminaplus"`、`flyxApi: 1`、`url` 指向新仓库；release 工作流打 tag 生成 `theme.tar.gz`
+  - `vite.config.ts` 设 `base: "/status/"`，router basename `/status`；开发代理 `/api` 到 FLYX-BBLB 后端。
+  - 地区：FLYX-BBLB 没有 region 字段，从节点名开头的国旗 emoji 推断（第四期有字段后改用字段）。
+  - FLYX-BBLB 没有的数据（价格、账单、标签、流量配额等）沿用原版「没数据自动隐藏」的逻辑。
+- `theme.json`：`short: "luminaplus"`、`flyxBblbApi: 1`、`url` 指向新仓库；release 工作流打 tag 生成 `theme.tar.gz`
   （tag 与 `version` 一致）。
-- 在 FLYX 后台「从 GitHub 安装」实测：四种外观、背景图/视频、四种视图、详情页图表、移动端。
+- 在 FLYX-BBLB 后台「从 GitHub 安装」实测：四种外观、背景图/视频、四种视图、详情页图表、移动端。
 - 依赖第二期的历史接口和主题设置；可以先做首页（只用 `/public/status`），再接详情页。
 
 ## 第四期（可选）：节点公开字段

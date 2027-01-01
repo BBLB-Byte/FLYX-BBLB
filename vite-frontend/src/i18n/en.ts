@@ -16,8 +16,8 @@ export const EN_DICT: Record<string, string> = {
     "Choose Auto or the IP family of the source address.",
   留空使用系统默认出口: "Leave blank for the system default",
   "出口 {ip}": "Exit {ip}",
-  "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 3.12.3 及以上，用量上报有延迟。":
-    "Pause local forwards and nodes at the quota and resume when usage drops below it. Usage reports can lag. Requires Agent 3.12.3 or later.",
+  "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 1.0.0 及以上，用量上报有延迟。":
+    "Pause local forwards and nodes at the quota and resume when usage drops below it. Usage reports can lag. Requires Agent 1.0.0 or later.",
   "仅用于此节点的直连流量。请填写服务器网卡已有的 IP，链式代理的下一跳不受影响。":
     "Use an IP assigned to this server for direct traffic. The next hop in a proxy chain is unaffected.",
   入口自动切换: "Entry Failover",
@@ -112,13 +112,13 @@ export const EN_DICT: Record<string, string> = {
   "可升级 {version}": "Update {version}",
   "有新版本 {version}": "New version {version} available",
   演示站: "Live Demo",
-  "FLYX 在线演示": "FLYX Live Demo",
+  "FLYX-BBLB 在线演示": "FLYX-BBLB Live Demo",
   收起: "Collapse",
   "数据都是示例，可以随便点；修改不会保存，刷新后还原。":
     "Interactive sample data — feel free to explore. Changes are not saved and reset on refresh.",
   "演示站不会保存修改，刷新后还原":
     "Demo mode: changes are not saved and reset on refresh.",
-  "安装 FLYX": "Install FLYX",
+  "安装 FLYX-BBLB": "Install FLYX-BBLB",
 
   // ─── Language & Theme ───────────────────────────────────────────────
   语言: "Language",
@@ -660,7 +660,7 @@ export const EN_DICT: Record<string, string> = {
   应用名称: "Application Name",
   导航栏图标: "Navigation Logo",
   浏览器标签图标: "Browser Favicon",
-  "隐藏底部 FLYX 版权": "Hide Footer FLYX Brand",
+  "隐藏底部 FLYX-BBLB 版权": "Hide Footer FLYX-BBLB Brand",
   规则页面精简模式: "Compact Rules View",
   实时隧道质量检测: "Real-time Tunnel Quality Monitor",
   隧道质量探测间隔: "Tunnel Quality Probe Interval",
@@ -712,8 +712,8 @@ export const EN_DICT: Record<string, string> = {
     "is used for nftables traffic metering and whitelists; Kernel Tuning also adds",
   "。": ".",
   自动创建: "Automatically creates",
-  "并设置 600 权限；启动前会自动替换已存在的 flyx-agent 容器。":
-    "with mode 600 and replaces any existing flyx-agent container before starting.",
+  "并设置 600 权限；启动前会自动替换已存在的 flyx-bblb-agent 容器。":
+    "with mode 600 and replaces any existing flyx-bblb-agent container before starting.",
   "；检测到本项目旧版 flux_agent 容器时会停止并提示先迁移，不影响其他面板的容器。":
     "; legacy flux_agent containers from this project are stopped for migration without touching other panels.",
   "Compose 文件包含节点密钥；开启服务器调优会写入":
@@ -1061,8 +1061,8 @@ export const EN_DICT: Record<string, string> = {
   "活跃连接 IP": "Active Connection IPs",
   "最近 2 分钟": "Last 2 min",
   "暂无在线 IP": "No active IPs",
-  "需节点 flyx-agent 升级至最新版本；中转场景请启用 PROXY Protocol":
-    "Requires updated flyx-agent on nodes; enable PROXY Protocol for relay setups.",
+  "需节点 flyx-bblb-agent 升级至最新版本；中转场景请启用 PROXY Protocol":
+    "Requires updated flyx-bblb-agent on nodes; enable PROXY Protocol for relay setups.",
   "Xray 节点默认统计；sing-box 节点设置在线 IP 上限后自动开启追踪":
     "Tracked automatically on Xray; enabled on sing-box once an online IP limit is set.",
   订阅拉取记录: "Subscription Pull Logs",

@@ -203,7 +203,7 @@ export function InstallCommandModal({
               <>
                 {t("在已安装 Docker Compose 的服务器上执行，配置写入")}{" "}
                 <code className={`${INLINE_CODE} inline-block`}>
-                  /opt/docker/flyx-agent/docker-compose.yaml
+                  /opt/docker/flyx-bblb-agent/docker-compose.yaml
                 </code>
               </>
             )}
@@ -319,7 +319,7 @@ export function InstallCommandModal({
               <ul className="list-disc space-y-1 pl-3.5">
                 <li>
                   {t("使用 host 网络，数据保存在宿主机")}{" "}
-                  <code className={INLINE_CODE}>/etc/flyx-agent</code>{" "}
+                  <code className={INLINE_CODE}>/etc/flyx-bblb-agent</code>{" "}
                   {t(
                     "（旧安装沿用原目录）；请勿与一键脚本安装的 agent 同时运行。",
                   )}
@@ -347,14 +347,14 @@ export function InstallCommandModal({
               <ul className="list-disc space-y-1 pl-3.5">
                 <li>
                   {t("自动创建")}{" "}
-                  <code className={INLINE_CODE}>/opt/docker/flyx-agent</code>{" "}
+                  <code className={INLINE_CODE}>/opt/docker/flyx-bblb-agent</code>{" "}
                   {t(
-                    "并设置 600 权限；启动前会自动替换已存在的 flyx-agent 容器。",
+                    "并设置 600 权限；启动前会自动替换已存在的 flyx-bblb-agent 容器。",
                   )}
                 </li>
                 <li>
                   {t("使用 host 网络，数据保存在宿主机")}{" "}
-                  <code className={INLINE_CODE}>/etc/flyx-agent</code>
+                  <code className={INLINE_CODE}>/etc/flyx-bblb-agent</code>
                   {t(
                     "；检测到本项目旧版 flux_agent 容器时会停止并提示先迁移，不影响其他面板的容器。",
                   )}

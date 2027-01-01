@@ -6,23 +6,28 @@ import (
 	"path/filepath"
 )
 
-const AgentName = "flyx-agent"
+const AgentName = "flyx-bblb-agent"
 
-func Env(name, legacy string) string {
+func Env(name string, legacy ...string) string {
 	if value, ok := os.LookupEnv(name); ok {
 		return value
 	}
-	return os.Getenv(legacy)
+	for _, key := range legacy {
+		if value, ok := os.LookupEnv(key); ok {
+			return value
+		}
+	}
+	return ""
 }
 
 // Old agents install an upgrade at their existing binary path. Following the
 // running executable preserves its service, kernels, spool and rollback file.
 func installation(executable string) (dir, binary, service string) {
 	switch filepath.Base(executable) {
-	case AgentName, "flux_agent":
+	case AgentName:
 		return filepath.Dir(executable), executable, filepath.Base(executable)
 	default:
-		return "/etc/flyx-agent", "/etc/flyx-agent/flyx-agent", AgentName
+		return "/etc/flyx-bblb-agent", "/etc/flyx-bblb-agent/flyx-bblb-agent", AgentName
 	}
 }
 

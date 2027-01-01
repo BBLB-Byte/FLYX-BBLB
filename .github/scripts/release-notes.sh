@@ -4,8 +4,8 @@
 # release), the images and the install commands.
 #
 # Usage: release-notes.sh VERSION REPO IMAGE_PREFIX [SHA]
-#   REPO          owner/name, e.g. A-1024/flyx
-#   IMAGE_PREFIX  registry/owner, e.g. ghcr.io/a-1024
+#   REPO          owner/name, e.g. BBLB-Byte/FLYX-BBLB
+#   IMAGE_PREFIX  registry/owner, e.g. ghcr.io/bblb-byte
 #   SHA           the commit being released (default HEAD)
 set -euo pipefail
 
@@ -54,10 +54,10 @@ cat <<EOF
 
 \`\`\`bash
 # Backend
-docker pull $IMAGE_PREFIX/flyx-panel-backend:$VERSION
+docker pull $IMAGE_PREFIX/flyx-bblb-panel-backend:$VERSION
 
 # Frontend
-docker pull $IMAGE_PREFIX/flyx-panel-frontend:$VERSION
+docker pull $IMAGE_PREFIX/flyx-bblb-panel-frontend:$VERSION
 \`\`\`
 
 ## 🚀 Quick Install

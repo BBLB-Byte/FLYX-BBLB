@@ -1,6 +1,6 @@
 # AGENTS
 
-FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
+FLYX-BBLB — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 
 ## Structure
 
@@ -57,11 +57,11 @@ FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 - **Sync docs, README, and online demo on every release**:
   - **Docs (`doc/`)**: update `doc/changelog.md`, `doc/index.md`, and any affected guide pages in `doc/guide/` so user documentation reflects new or changed features; verify with `(cd doc && npm run build)`.
   - **README (`README.md` & `README_EN.md`)**: keep both Chinese and English READMEs aligned with current features, screenshots (`doc/public/screenshots/` when major UI changes), and version notes.
-  - **Online Demo (`vite-frontend/src/demo/` & `vite-frontend/scripts/demo/check.mjs`)**: update demo version strings and mock fixtures (`fixtures.json`, `index.ts`) for any new endpoints or UI fields, verify with `VITE_DEMO=true VITE_BASE=/flyx/demo/ VITE_APP_VERSION=<version> pnpm exec vite build --outDir dist-demo --emptyOutDir && node scripts/demo/check.mjs dist-demo`, and make sure `deploy-docs.yml` publishes the updated docs and demo site to GitHub Pages.
+  - **Online Demo (`vite-frontend/src/demo/` & `vite-frontend/scripts/demo/check.mjs`)**: update demo version strings and mock fixtures (`fixtures.json`, `index.ts`) for any new endpoints or UI fields, verify with `VITE_DEMO=true VITE_BASE=/FLYX-BBLB/demo/ VITE_APP_VERSION=<version> pnpm exec vite build --outDir dist-demo --emptyOutDir && node scripts/demo/check.mjs dist-demo`, and make sure `deploy-docs.yml` publishes the updated docs and demo site to GitHub Pages.
 
 ## Anti-patterns
 
-- Use `A-1024/flyx` for releases and `ghcr.io/a-1024/` for images. Keep `kure29` and `seren233` only for detecting existing deployments in `FLYX_LEGACY_IMAGE_OWNERS` and `legacyImageOwners`. The release job sets `REPO` and `PINNED_VERSION` in the published installers.
+- Use `BBLB-Byte/FLYX-BBLB` as the repository name (no Chinese characters) and `ghcr.io/bblb-byte/flyx-bblb-*` for images. “私人版” belongs only in repository descriptions and README copy. Keep `kure29` and `seren233` only for detecting existing deployments in `FLYX_BBLB_LEGACY_IMAGE_OWNERS`. The release job sets `REPO` and `PINNED_VERSION` in the published installers.
 - Don't edit `go-gost/x/internal/util/grpc/proto/*.pb.go` (generated).
 - Don't add frontend tests (no Vitest/Jest configured).
 - Don't reintroduce `@heroui/*` or `@nextui-org/*` packages.
@@ -70,7 +70,7 @@ FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 
 - Backend: `(cd go-backend && go test ./...)` — includes contract tests in `tests/contract/`.
 - Frontend: no test infrastructure.
-- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` on the frontend, builds the backend image (amd64, not pushed) and checks `/status/` serves the built-in theme, plus one PostgreSQL contract test (env var `FLYX_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
+- CI runs `gofmt -l`, `go vet` and `go test ./...` on `go-backend`, `eslint .` on the frontend, builds the backend image (amd64, not pushed) and checks `/status/` serves the built-in theme, plus one PostgreSQL contract test (env var `FLYX_BBLB_POSTGRES_TEST_DSN`, legacy `FLVX_POSTGRES_TEST_DSN` accepted).
 
 ## Build quirks
 
@@ -79,4 +79,4 @@ FLYX — traffic forwarding panel: Go admin API + Vite/React UI + Go agent.
 - The backend image is built from the repo root (`docker build -f go-backend/Dockerfile .`, ignore file `go-backend/Dockerfile.dockerignore`): a Node stage builds the status theme, which `go:embed` picks up from `internal/statustheme/builtin/dist` (git-ignored; a plain `go build` serves a "not built" notice at `/status/`).
 - SQLite: existing `node` / `tunnel` / `forward` tables are not AutoMigrated; `prepareSQLiteLegacyColumns` adds any model field missing from them.
 - CI builds `go-gost` with `CGO_ENABLED=0` then compresses with UPX `--best --lzma`.
-- The release also pushes the node agent image `ghcr.io/<owner>/flyx-agent` from `go-gost/docker/` (same UPX binaries). In the container (`FLYX_AGENT_CONTAINER=1` (legacy `FLUX_AGENT_CONTAINER` accepted)) there is no systemd: upgrade/rollback swap the running agent binary (`/etc/flyx-agent/flyx-agent` for new installs, legacy path retained for upgrades) and stop the agent so the restart policy brings it back.
+- The release also pushes the node agent image `ghcr.io/<owner>/flyx-bblb-agent` from `go-gost/docker/` (same UPX binaries). In the container (`FLYX_BBLB_AGENT_CONTAINER=1`) there is no systemd: upgrade/rollback swaps the running agent binary (`/etc/flyx-bblb-agent/flyx-bblb-agent`) and stops the agent so the restart policy brings it back.

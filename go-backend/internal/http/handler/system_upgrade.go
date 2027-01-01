@@ -21,8 +21,8 @@ import (
 const (
 	panelDeployDirEnv                 = "PANEL_DEPLOY_DIR"
 	panelBackendContainerEnv          = "PANEL_BACKEND_CONTAINER"
-	defaultPanelDeployDir             = "/opt/flyx-panel"
-	defaultPanelBackendName           = "flyx-panel-backend"
+	defaultPanelDeployDir             = "/opt/flyx-bblb-panel"
+	defaultPanelBackendName           = "flyx-bblb-panel-backend"
 	dockerSocketPath                  = "/var/run/docker.sock"
 	maxSystemUpgradeComposeAssetBytes = 1 << 20
 	systemUpgradeMessage              = "升级 helper 已启动，面板服务将短暂重启"
@@ -42,13 +42,13 @@ type systemUpgradeExecutor struct {
 	backendContainer string
 	// composeProject is the Compose project the running containers belong
 	// to. It need not match the deploy directory's name (e.g. installed
-	// from /root, deployed in /opt/flvx-panel); without it Compose would
-	// try to create a second flux-panel-backend and hit a name conflict.
+	// from /root, deployed in /opt/flyx-bblb-panel); without it Compose would
+	// try to create a second flyx-bblb-panel-backend and hit a name conflict.
 	composeProject string
 	// hostDeployDir is the host directory mounted at deployDir. Compose
 	// resolves relative bind mounts (./) against the directory it runs in
 	// as a host path, so the helper must run in the host path itself;
-	// running in deployDir would remount an empty /opt/flvx-panel.
+	// running in deployDir would remount an empty /opt/flyx-bblb-panel.
 	hostDeployDir string
 	// registryToken, when set, logs the helper in to ghcr.io before it
 	// pulls: the images of a private repository are private too.
@@ -155,7 +155,7 @@ func newSystemUpgradeExecutor() *systemUpgradeExecutor {
 }
 
 func currentPanelVersion() string {
-	version := strings.TrimSpace(config.IdentityEnv("FLYX_VERSION", "FLUX_VERSION"))
+	version := strings.TrimSpace(config.IdentityEnv("FLYX_BBLB_VERSION", "FLUX_VERSION"))
 	if version == "" {
 		return "dev"
 	}
@@ -262,9 +262,9 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-if [ -n "${FLYX_REGISTRY_TOKEN:-}" ]; then
+if [ -n "${FLYX_BBLB_REGISTRY_TOKEN:-}" ]; then
   log "登录 ghcr.io..."
-  if ! printf '%s' "$FLYX_REGISTRY_TOKEN" | docker login ghcr.io -u "$FLYX_REGISTRY_USER" --password-stdin >> "$LOGFILE" 2>&1; then
+  if ! printf '%s' "$FLYX_BBLB_REGISTRY_TOKEN" | docker login ghcr.io -u "$FLYX_BBLB_REGISTRY_USER" --password-stdin >> "$LOGFILE" 2>&1; then
     log "警告: 登录 ghcr.io 失败，继续尝试拉取（令牌需要 read:packages 权限）"
   fi
 fi
@@ -326,7 +326,7 @@ func (e *systemUpgradeExecutor) buildHelperRunArgs(imageID, helperName string) (
 		args = append(args, "-e", "COMPOSE_PROJECT_NAME="+e.composeProject)
 	}
 	if e.registryToken != "" && e.registryUser != "" {
-		args = append(args, "-e", "FLYX_REGISTRY_USER="+e.registryUser, "-e", "FLYX_REGISTRY_TOKEN="+e.registryToken)
+		args = append(args, "-e", "FLYX_BBLB_REGISTRY_USER="+e.registryUser, "-e", "FLYX_BBLB_REGISTRY_TOKEN="+e.registryToken)
 	}
 	return append(args,
 		"--entrypoint", "/bin/sh", imageID,
@@ -347,7 +347,7 @@ func (e *systemUpgradeExecutor) updateEnvVersion(envPath, version string) error 
 		return err
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-	for _, key := range []string{"FLYX_VERSION", "FLUX_VERSION"} {
+	for _, key := range []string{"FLYX_BBLB_VERSION"} {
 		found := false
 		for i, line := range lines {
 			if strings.HasPrefix(line, key+"=") {
@@ -749,7 +749,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		exec.registryUser, exec.registryToken = owner, token
 	}
 	exec.hostDeployDir = exec.detectHostDeployDir(r.Context())
-	helperName := fmt.Sprintf("flyx-upgrade-helper-%d", time.Now().Unix())
+	helperName := fmt.Sprintf("flyx-bblb-upgrade-helper-%d", time.Now().Unix())
 	helperContainer, err := exec.startHelper(r.Context(), imageID, helperName)
 	if err != nil {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {

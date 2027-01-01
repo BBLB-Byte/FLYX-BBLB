@@ -1,27 +1,25 @@
 <div align="center">
 
-<img src="doc/public/logo.png" width="88" alt="FLYX" />
+<img src="doc/public/logo.png" width="88" alt="FLYX-BBLB" />
 
-# FLYX
+# FLYX-BBLB
 
-**现代化的流量转发 + 多内核代理节点管理面板**
+**FLYX-BBLB 私人版 — 现代化的流量转发 + 多内核代理节点管理面板**
 
 在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户。
 
-[![Release](https://img.shields.io/github/v/release/A-1024/flyx?style=flat-square&color=111827)](https://github.com/A-1024/flyx/releases)
-[![License](https://img.shields.io/github/license/A-1024/flyx?style=flat-square&color=2563eb)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/BBLB-Byte/FLYX-BBLB?style=flat-square&color=111827)](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
+[![License](https://img.shields.io/github/license/BBLB-Byte/FLYX-BBLB?style=flat-square&color=2563eb)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white)](go-backend/go.mod)
 [![React](https://img.shields.io/badge/React-Vite%20%2B%20Tailwind-61DAFB?style=flat-square&logo=react&logoColor=111827)](vite-frontend/package.json)
-[![Telegram 频道](https://img.shields.io/badge/Telegram-更新频道-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_notify)
-[![Telegram 交流群](https://img.shields.io/badge/Telegram-交流群-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_chat)
 
 **简体中文** · [English](README_EN.md)
 
-[🚀 在线演示（支持管理员/用户双视角）](https://a-1024.github.io/flyx/demo/) · [📖 使用文档](https://a-1024.github.io/flyx/) · [⚡ 快速上手](https://a-1024.github.io/flyx/guide/getting-started) · [📦 下载发布](https://github.com/A-1024/flyx/releases)
+[🚀 在线演示（支持管理员/用户双视角）](https://bblb-byte.github.io/FLYX-BBLB/demo/) · [📖 使用文档](https://bblb-byte.github.io/FLYX-BBLB/) · [⚡ 快速上手](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started) · [📦 下载发布](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
 
 <br />
 
-<img src="doc/public/screenshots/overview.png" alt="FLYX 概览界面" width="960" />
+<img src="doc/public/screenshots/overview.png" alt="FLYX-BBLB 概览界面" width="960" />
 
 </div>
 
@@ -48,7 +46,7 @@
 
 ## ✨ 核心特性
 
-**3.12.3** 支持服务器超额自动暂停和重置恢复（默认关闭，需 Agent 3.12.3 或以上）。Xray 和 sing-box 可按入站指定直连出口 IP。服务器地址变更后会同步相关托管中转和白名单。详见[更新日志](doc/changelog.md)。
+**FLYX-BBLB 1.0.0** 是首个 BBLB-Byte 定制版本，支持服务器超额自动暂停和重置恢复（默认关闭，需 Agent 1.0.0 或以上）。Xray 和 sing-box 可按入站指定直连出口 IP，服务器地址变更后会同步相关托管中转和白名单。详见[更新日志](doc/changelog.md)。
 
 - **多内核一键建节点与 443 端口复用**：按服务器安装与管理 **Xray**、**sing-box**、**Snell v4 / v5 / v6**、**Mieru (`mita`)**（双列内核卡片、一键终端日志与重启、紧凑分段式 Agent 安装命令）；内置 VLESS Reality（支持后量子与 `xver`）、VLESS XHTTP、Hysteria2（端口跳跃 / Salamander 混淆）、TUIC、AnyTLS、NaïveProxy、ShadowTLS、Shadowsocks / SS2022、Mieru 等开箱即用模板；支持按服务器端口范围自动分配入站端口、同端口 TCP/UDP 共存、入站分享端口覆盖及 **Agent 原生 TCP SNI 443 端口复用**（多协议与面板 HTTPS 共用 443，支持通配符 SNI、默认回落与热更新）
 - **证书自动管理**：支持自签证书、本地证书文件，或由 sing-box 自动申请与续期（ACME HTTP / Cloudflare / 阿里云 DNS 验证）
@@ -79,12 +77,12 @@
 ### 1. 安装面板（需要 Docker）
 
 ```bash
-curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 选择 `1. 安装面板`，安装完成后访问 `http://<服务器IP>:6366`：
 - 默认账号：`admin_user` / `admin_user`（首次登录会引导修改用户名与密码）
-- 自 3.11.1 起，安装末尾可为自己的域名配置 HTTPS，使用 Caddy 自动申请和续期证书，或提供自有证书。已有面板可通过脚本的 `5. 配置 / 管理 HTTPS` 开启。[安装指南](https://a-1024.github.io/flyx/guide/install)
+- 自 3.11.1 起，安装末尾可为自己的域名配置 HTTPS，使用 Caddy 自动申请和续期证书，或提供自有证书。已有面板可通过脚本的 `5. 配置 / 管理 HTTPS` 开启。[安装指南](https://bblb-byte.github.io/FLYX-BBLB/guide/install)
 - 后续可在面板 **设置 → 系统与升级** 中检查更新并一键升级
 
 ### 2. 接入服务器（Node Agent）
@@ -93,17 +91,17 @@ curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh
 
 ### 3. 在线体验
 
-无需安装，直接打开 **[FLYX 在线演示](https://a-1024.github.io/flyx/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
+无需安装，直接打开 **[FLYX-BBLB 在线演示](https://bblb-byte.github.io/FLYX-BBLB/demo/)** —— 演示站支持右下角一键切换 **管理员 / 普通用户** 视角与 **中英文界面**（数据为浏览器端示例，刷新即还原）。
 
 ---
 
 ## 📚 文档导航
 
-完整文档见 **[使用文档](https://a-1024.github.io/flyx/)**：
+完整文档见 **[使用文档](https://bblb-byte.github.io/FLYX-BBLB/)**：
 
-- 入门：[基本概念](https://a-1024.github.io/flyx/guide/concepts) · [快速上手](https://a-1024.github.io/flyx/guide/getting-started) · [安装面板](https://a-1024.github.io/flyx/guide/install) · [安装 Agent](https://a-1024.github.io/flyx/guide/agent) · [服务器设置](https://a-1024.github.io/flyx/guide/servers) · [升级指南](https://a-1024.github.io/flyx/guide/upgrade)
-- 节点与中转：[内核与协议](https://a-1024.github.io/flyx/guide/kernels) · [新建入站](https://a-1024.github.io/flyx/guide/nodes) · [导入节点](https://a-1024.github.io/flyx/guide/import) · [对接中转](https://a-1024.github.io/flyx/guide/relay) · [延迟与回程](https://a-1024.github.io/flyx/guide/latency)
-- 订阅与运维：[订阅与节点组](https://a-1024.github.io/flyx/guide/subscription) · [凭据与流量限额](https://a-1024.github.io/flyx/guide/subscription-users) · [公开状态页](https://a-1024.github.io/flyx/guide/status-page) · [通知与备份](https://a-1024.github.io/flyx/guide/backup) · [常见问题](https://a-1024.github.io/flyx/guide/faq)
+- 入门：[基本概念](https://bblb-byte.github.io/FLYX-BBLB/guide/concepts) · [快速上手](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started) · [安装面板](https://bblb-byte.github.io/FLYX-BBLB/guide/install) · [安装 Agent](https://bblb-byte.github.io/FLYX-BBLB/guide/agent) · [服务器设置](https://bblb-byte.github.io/FLYX-BBLB/guide/servers) · [升级指南](https://bblb-byte.github.io/FLYX-BBLB/guide/upgrade)
+- 节点与中转：[内核与协议](https://bblb-byte.github.io/FLYX-BBLB/guide/kernels) · [新建入站](https://bblb-byte.github.io/FLYX-BBLB/guide/nodes) · [导入节点](https://bblb-byte.github.io/FLYX-BBLB/guide/import) · [对接中转](https://bblb-byte.github.io/FLYX-BBLB/guide/relay) · [延迟与回程](https://bblb-byte.github.io/FLYX-BBLB/guide/latency)
+- 订阅与运维：[订阅与节点组](https://bblb-byte.github.io/FLYX-BBLB/guide/subscription) · [凭据与流量限额](https://bblb-byte.github.io/FLYX-BBLB/guide/subscription-users) · [公开状态页](https://bblb-byte.github.io/FLYX-BBLB/guide/status-page) · [通知与备份](https://bblb-byte.github.io/FLYX-BBLB/guide/backup) · [常见问题](https://bblb-byte.github.io/FLYX-BBLB/guide/faq)
 
 ---
 
@@ -114,34 +112,7 @@ curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh
 
 ---
 
-## 🤝 基础设施支持
+## 🤝 参与贡献
 
-<table>
-  <tr>
-    <td align="center" valign="middle" width="280">
-      <a href="https://www.vultr.com/">
-        <img src="https://upload.wikimedia.org/wikipedia/en/b/b6/Vultr_Logo_2026.svg" alt="Vultr" width="175" />
-      </a>
-    </td>
-    <td align="center" valign="middle" width="280">
-      <a href="https://ciallonet.works/aff.php?aff=215">
-        <img src="https://ciallonet.works/templates/lagom2/assets/img/logo/logo_small.878582245.png" alt="Ciallo Network" width="140" />
-      </a>
-    </td>
-  </tr>
-</table>
-
-- 感谢 [Vultr](https://www.vultr.com/) 通过其 Open Source Credits Program 为 FLYX 的开源开发与维护提供云基础设施额度支持。
-- 感谢 [Ciallo Network](https://ciallonet.works/aff.php?aff=215) 为 FLYX 赞助服务器资源支持。
-
-## ⭐ 支持项目（USDT）
-
-感谢 [@AEFSX](https://github.com/AEFSX) 为 FLYX 赞助一台服务器。
-
-如果 FLYX 对你有帮助，欢迎点一颗 ⭐ Star 或请作者喝杯咖啡：
-
-| 网络 | 地址 |
-| --- | --- |
-| **BNB (BEP20)** | `0x736f077bb3717b467d3da1576828dd6cbe089015` |
-| **TRC20** | `TWjh5CRZ2qe1NxzPgHWkwLA9zgMUfjijpH` |
-| **Polygon** | `0x736f077bb3717b467d3da1576828dd6cbe089015` |
+- 问题反馈与功能建议：[GitHub Issues](https://github.com/BBLB-Byte/FLYX-BBLB/issues)
+- 源码仓库：[BBLB-Byte/FLYX-BBLB](https://github.com/BBLB-Byte/FLYX-BBLB)

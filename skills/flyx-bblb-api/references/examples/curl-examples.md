@@ -6,14 +6,14 @@ Quick reference for common operations using curl.
 
 ```bash
 # Set environment variables
-export FLYX_BASE_URL="https://your-panel.example.com"
-export FLYX_USERNAME="admin"
-export FLYX_PASSWORD="your-password"
+export FLYX_BBLB_BASE_URL="https://your-panel.example.com"
+export FLYX_BBLB_USERNAME="admin"
+export FLYX_BBLB_PASSWORD="your-password"
 
 # Login and save token
-TOKEN=$(curl -s -X POST "${FLYX_BASE_URL}/api/v1/user/login" \
+TOKEN=$(curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/user/login" \
   -H "Content-Type: application/json" \
-  -d "{\"username\":\"${FLYX_USERNAME}\",\"password\":\"${FLYX_PASSWORD}\"}" \
+  -d "{\"username\":\"${FLYX_BBLB_USERNAME}\",\"password\":\"${FLYX_BBLB_PASSWORD}\"}" \
   | jq -r '.data.token')
 
 echo "Token: ${TOKEN:0:20}..."
@@ -23,37 +23,37 @@ echo "Token: ${TOKEN:0:20}..."
 
 ```bash
 # List nodes with status
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/list" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/list" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.data.list[] | {name, status: (.status == 1), ip: .server_ip}'
 
 # Create node
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/create" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/create" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"name":"US-Node-1","serverIp":"203.0.113.10"}' | jq '.'
 
 # Get install command
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/install" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/install" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":2}' | jq -r '.data.command'
 
 # Check node status
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/check-status" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/check-status" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.'
 
 # Upgrade node
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/upgrade" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/upgrade" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":2,"version":"2.1.5"}' | jq '.'
 
 # Delete node
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/delete" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/node/delete" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":2}' | jq '.'
@@ -63,13 +63,13 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/node/delete" \
 
 ```bash
 # List tunnels
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/tunnel/list" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/tunnel/list" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.data.list[] | {id, name, status}'
 
 # Create tunnel
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/tunnel/create" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/tunnel/create" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
@@ -80,7 +80,7 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/tunnel/create" \
   }' | jq '.'
 
 # List enabled tunnels to pick from
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/tunnel/user/tunnel" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/tunnel/user/tunnel" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.'
@@ -90,7 +90,7 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/tunnel/user/tunnel" \
 
 ```bash
 # List forwards with traffic
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/list" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/list" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.data.list[] | {
@@ -104,7 +104,7 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/list" \
   }'
 
 # Create forward
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/create" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/create" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
@@ -115,7 +115,7 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/create" \
   }' | jq '.'
 
 # Create forward with load balancing
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/create" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/create" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
@@ -126,31 +126,31 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/create" \
   }' | jq '.'
 
 # Pause forward
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/pause" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/pause" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":1}' | jq '.'
 
 # Resume forward
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/resume" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/resume" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":1}' | jq '.'
 
 # Diagnose forward
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/diagnose" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/diagnose" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":1}' | jq '.'
 
 # Delete forward
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/delete" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/delete" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"id":1}' | jq '.'
 
 # Batch pause forwards
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/batch-pause" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/forward/batch-pause" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"ids":[1,2,3]}' | jq '.'
@@ -160,19 +160,19 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/forward/batch-pause" \
 
 ```bash
 # Export all data
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/backup/export" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/backup/export" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{}' > backup-$(date +%Y%m%d).json
 
 # Export specific types
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/backup/export" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/backup/export" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"types":["users","tunnels"]}' > partial-backup.json
 
 # Import backup
-curl -s -X POST "${FLYX_BASE_URL}/api/v1/backup/import" \
+curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/backup/import" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d @backup-20260226.json | jq '.'
@@ -183,27 +183,27 @@ curl -s -X POST "${FLYX_BASE_URL}/api/v1/backup/import" \
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
 
-flyx-login() {
-  export FLYX_BASE_URL="${1:-$FLYX_BASE_URL}"
-  TOKEN=$(curl -s -X POST "${FLYX_BASE_URL}/api/v1/user/login" \
+flyx-bblb-login() {
+  export FLYX_BBLB_BASE_URL="${1:-$FLYX_BBLB_BASE_URL}"
+  TOKEN=$(curl -s -X POST "${FLYX_BBLB_BASE_URL}/api/v1/user/login" \
     -H "Content-Type: application/json" \
-    -d "{\"username\":\"${FLYX_USERNAME}\",\"password\":\"${FLYX_PASSWORD}\"}" \
+    -d "{\"username\":\"${FLYX_BBLB_USERNAME}\",\"password\":\"${FLYX_BBLB_PASSWORD}\"}" \
     | jq -r '.data.token')
-  export FLYX_TOKEN="$TOKEN"
+  export FLYX_BBLB_TOKEN="$TOKEN"
   echo "Logged in. Token: ${TOKEN:0:20}..."
 }
 
-flyx-api() {
+flyx-bblb-api() {
   local endpoint="$1"
   local data="${2:-{}}"
-  curl -s -X POST "${FLYX_BASE_URL}${endpoint}" \
-    -H "Authorization: ${FLYX_TOKEN}" \
+  curl -s -X POST "${FLYX_BBLB_BASE_URL}${endpoint}" \
+    -H "Authorization: ${FLYX_BBLB_TOKEN}" \
     -H "Content-Type: application/json" \
     -d "$data" | jq '.'
 }
 
 # Usage:
-# flyx-login
-# flyx-api /api/v1/node/list
-# flyx-api /api/v1/forward/list '{"keyword":"web"}'
+# flyx-bblb-login
+# flyx-bblb-api /api/v1/node/list
+# flyx-bblb-api /api/v1/forward/list '{"keyword":"web"}'
 ```

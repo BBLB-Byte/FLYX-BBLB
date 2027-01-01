@@ -10,7 +10,7 @@ import {
   hasVersionUpdate,
 } from "@/utils/version-update";
 
-const FALLBACK_GITHUB_REPO = "https://github.com/A-1024/flyx";
+const FALLBACK_GITHUB_REPO = "https://github.com/BBLB-Byte/FLYX-BBLB";
 
 interface VersionFooterProps {
   version: string;
@@ -109,7 +109,7 @@ export function VersionFooter({
             rel="noopener noreferrer"
             target="_blank"
           >
-            FLYX
+            FLYX-BBLB
           </a>
         </p>
       )}

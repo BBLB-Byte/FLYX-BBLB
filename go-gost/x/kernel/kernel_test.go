@@ -326,7 +326,7 @@ func TestNftScriptOnlyCounts(t *testing.T) {
 	if strings.Index(script, "in_1_tcp") > strings.Index(script, "in_2_tcp") {
 		t.Fatal("rules must be sorted for a stable signature")
 	}
-	if !strings.HasPrefix(script, "table inet flyx_kernel {}\ndelete table inet flyx_kernel\n") {
+	if !strings.HasPrefix(script, "table inet flyx_bblb_kernel {}\ndelete table inet flyx_bblb_kernel\n") {
 		t.Fatalf("script must recreate the table atomically: %s", script)
 	}
 }
@@ -752,12 +752,12 @@ func TestMieruAdapterAndProcessEnv(t *testing.T) {
 			t.Fatalf("%s must be rejected", name)
 		}
 	}
-	got := expandEnv(good.Processes[0].Env, "/var/lib/flyx/mieru/run", "/var/lib/flyx/mieru/bin/3.40.0")
+	got := expandEnv(good.Processes[0].Env, "/var/lib/flyx-bblb/mieru/run", "/var/lib/flyx-bblb/mieru/bin/3.40.0")
 	want := []string{
-		"MITA_CONFIG_JSON_FILE=/var/lib/flyx/mieru/run/mita-1.json",
+		"MITA_CONFIG_JSON_FILE=/var/lib/flyx-bblb/mieru/run/mita-1.json",
 		"MITA_INSECURE_UDS=1",
 		"MITA_LOG_NO_TIMESTAMP=1",
-		"MITA_UDS_PATH=/var/lib/flyx/mieru/run/mita-1.sock",
+		"MITA_UDS_PATH=/var/lib/flyx-bblb/mieru/run/mita-1.sock",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("expandEnv len=%d want %d: %v", len(got), len(want), got)

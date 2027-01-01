@@ -117,7 +117,7 @@ type ConfirmAction = "delete" | "regenerate" | "reset";
 
 type PageTab = "inbounds" | "sources";
 
-const TAB_KEY = "flyx_inbound_tab";
+const TAB_KEY = "flyx_bblb_inbound_tab";
 
 /** Remembers the selected tab; a convenience only, so storage errors are ignored. */
 function usePageTab(): [PageTab, (t: PageTab) => void] {

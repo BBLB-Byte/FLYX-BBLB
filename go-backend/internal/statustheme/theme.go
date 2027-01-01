@@ -26,7 +26,7 @@ import (
 
 // APIVersion is the version of the public status API this panel serves to
 // themes. A theme declares the version it was built against in its manifest
-// (flyxApi); a theme asking for a newer one is refused, and one already
+// (flyxBblbApi); a theme asking for a newer one is refused, and one already
 // installed is not served, which keeps a panel downgrade from showing a
 // broken page.
 const APIVersion = 1
@@ -58,8 +58,8 @@ type Theme struct {
 	// URL is the theme's source, https://github.com/<owner>/<repo>, whose
 	// latest release the panel updates the theme from.
 	URL string `json:"url"`
-	// FlyxAPI is the public status API version the theme was built for.
-	FlyxAPI int `json:"flyxApi"`
+	// FlyxBblbAPI is the public status API version the theme was built for.
+	FlyxBblbAPI int `json:"flyxBblbApi"`
 	// Config is the settings form the panel draws for the theme, passed
 	// through unparsed (the same shape as monitor's theme config).
 	Config json.RawMessage `json:"config,omitempty"`
@@ -95,12 +95,20 @@ func ValidShort(short string) bool {
 
 // parseManifest reads a manifest and checks what the panel relies on.
 func parseManifest(data []byte) (Theme, error) {
-	var t Theme
+	var manifest struct {
+		Theme
+		LegacyAPI int `json:"flyxApi"`
+	}
+	t := manifest.Theme
 	if len(data) > maxManifest {
 		return t, refuse("theme.json 超过 %d KiB", maxManifest>>10)
 	}
-	if err := json.Unmarshal(data, &t); err != nil {
+	if err := json.Unmarshal(data, &manifest); err != nil {
 		return t, refuse("theme.json 格式不对：%v", err)
+	}
+	t = manifest.Theme
+	if t.FlyxBblbAPI == 0 {
+		t.FlyxBblbAPI = manifest.LegacyAPI
 	}
 	t.Selected, t.Builtin, t.Preview = false, false, false
 	t.Name = strings.TrimSpace(t.Name)
@@ -109,10 +117,10 @@ func parseManifest(data []byte) (Theme, error) {
 		return t, refuse("theme.json 缺少 name")
 	case !ValidShort(t.Short):
 		return t, refuse("theme.json 里的 short 只能用小写字母、数字、- 和 _，最长 %d 个字符：%q", maxShort, t.Short)
-	case t.FlyxAPI < 1:
-		return t, refuse("theme.json 缺少 flyxApi，这可能不是 FLYX 的主题（monitor 的主题不能直接用）")
-	case t.FlyxAPI > APIVersion:
-		return t, refuse("这个主题需要更新版本的面板（主题接口版本 %d，当前面板支持 %d），先升级面板", t.FlyxAPI, APIVersion)
+	case t.FlyxBblbAPI < 1:
+		return t, refuse("theme.json 缺少 flyxBblbApi，这可能不是 FLYX-BBLB 的主题（monitor 的主题不能直接用）")
+	case t.FlyxBblbAPI > APIVersion:
+		return t, refuse("这个主题需要更新版本的面板（主题接口版本 %d，当前面板支持 %d），先升级面板", t.FlyxBblbAPI, APIVersion)
 	}
 	for _, s := range []string{t.Name, t.Description, t.Version, t.Author, t.URL} {
 		if !utf8.ValidString(s) || len(s) > maxText*4 {

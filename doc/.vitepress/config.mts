@@ -2,19 +2,19 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
   lang: "zh-CN",
-  title: "FLYX",
-  description: "转发 + 节点搭建面板",
-  base: "/flyx/",
+  title: "FLYX-BBLB",
+  description: "FLYX-BBLB 私人版 — 转发 + 节点搭建面板",
+  base: "/FLYX-BBLB/",
   cleanUrls: true,
   lastUpdated: true,
-  head: [["link", { rel: "icon", type: "image/png", href: "/flyx/logo.png" }]],
+  head: [["link", { rel: "icon", type: "image/png", href: "/FLYX-BBLB/logo.png" }]],
   themeConfig: {
     logo: "/logo.png",
     nav: [
       { text: "指南", link: "/guide/getting-started" },
-      { text: "在线演示", link: "https://a-1024.github.io/flyx/demo/" },
+      { text: "在线演示", link: "https://bblb-byte.github.io/FLYX-BBLB/demo/" },
       { text: "更新日志", link: "/changelog" },
-      { text: "下载", link: "https://github.com/A-1024/flyx/releases" },
+      { text: "下载", link: "https://github.com/BBLB-Byte/FLYX-BBLB/releases" },
     ],
     sidebar: [
       {
@@ -73,14 +73,13 @@ export default defineConfig({
         text: "帮助",
         items: [
           { text: "常见问题", link: "/guide/faq" },
-          { text: "在线演示", link: "https://a-1024.github.io/flyx/demo/" },
+          { text: "在线演示", link: "https://bblb-byte.github.io/FLYX-BBLB/demo/" },
       { text: "更新日志", link: "/changelog" },
         ],
       },
     ],
     socialLinks: [
-      { icon: "github", link: "https://github.com/A-1024/flyx" },
-      { icon: "telegram", link: "https://t.me/flyx_chat" },
+      { icon: "github", link: "https://github.com/BBLB-Byte/FLYX-BBLB" },
     ],
     search: { provider: "local" },
     outline: { level: [2, 3], label: "本页目录" },

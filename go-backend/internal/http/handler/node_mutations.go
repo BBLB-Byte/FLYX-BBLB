@@ -258,8 +258,8 @@ func saveNodeDetails(tx *repo.Repository, id int64, req map[string]interface{}, 
 			return errors.New("开启超额自动暂停前请填写每月额度")
 		}
 		version, _, _ := strings.Cut(strings.TrimSpace(node.Version.String), " ")
-		if versionBelow(version, 3, 12, 3) {
-			return errors.New("请先升级 Agent 至 3.12.3 或更高版本")
+		if versionBelow(version, 1, 0, 0) {
+			return errors.New("请先升级 Agent 至 1.0.0 或更高版本")
 		}
 	}
 	return nil
@@ -472,26 +472,11 @@ type nodeInstallCommands struct {
 	DockerComposePrivileged string `json:"dockerComposePrivileged"`
 }
 
-// legacyImageOwners identifies existing agents only. Pull from the current owner.
-var legacyImageOwners = []string{"kure29", "seren233"}
-
-// flyxImagePattern matches current and historical FLYX images in a shell case.
-func flyxImagePattern(owner string) string {
-	patterns := []string{"ghcr.io/" + owner + "/*"}
-	for _, legacy := range legacyImageOwners {
-		if legacy != owner {
-			patterns = append(patterns, "ghcr.io/"+legacy+"/*")
-		}
-	}
-	return strings.Join(patterns, "|")
-}
-
 // dockerInstallCommand runs the agent image published with the release.
 // Host networking lets forwards listen on any port, NET_ADMIN is for the
 // nftables counters and whitelists, and the restart policy brings the
 // container back after a one-click upgrade. An existing container of the
-// same name is replaced, so the command also reinstalls. flux-panel and FLVX
-// also run a flux_agent container; only one running our image is taken over.
+// same name is replaced, so the command also reinstalls.
 func dockerInstallCommand(version, panelAddr, secret string, privileged bool) string {
 	owner := strings.ToLower(strings.SplitN(githubRepo, "/", 2)[0])
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
@@ -500,34 +485,21 @@ func dockerInstallCommand(version, panelAddr, secret string, privileged bool) st
 		privilegedFlag = " --privileged"
 	}
 	script := fmt.Sprintf(`set -eu
-name=flyx-agent
-data=/etc/flyx-agent
-destination=/etc/flyx-agent
-current=$(docker inspect -f '{{.Name}}' flyx-agent 2>/dev/null || true)
-legacy=$(docker inspect -f '{{.Config.Image}}' flux_agent 2>/dev/null || true)
-case "$legacy" in %s) ;; *) legacy= ;; esac
-if [ -n "$current" ] && [ -n "$legacy" ]; then
-  echo '同时发现新旧节点容器，请先确认要重装的实例' >&2
-  exit 1
-fi
-if [ -n "$legacy" ]; then name=flux_agent; destination=/etc/flux_agent; fi
-if [ -n "$current$legacy" ]; then
-  data=$(docker inspect -f '{{range .Mounts}}{{if or (eq .Destination "/etc/flyx-agent") (eq .Destination "/etc/flux_agent")}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{println}}{{end}}{{end}}' "$name")
+name=flyx-bblb-agent
+data=/etc/flyx-bblb-agent
+current=$(docker inspect -f '{{.Name}}' flyx-bblb-agent 2>/dev/null || true)
+if [ -n "$current" ]; then
+  data=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/flyx-bblb-agent"}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{println}}{{end}}{{end}}' "$name")
   case "$data" in ''|*'
 '*) echo '无法唯一识别节点数据挂载，重装已停止' >&2; exit 1;; esac
 fi
 image=%s
-if ! docker pull "$image"; then
-  image=%s
-  docker pull "$image"
-  destination=/etc/flux_agent
-fi
-if [ -n "$current$legacy" ]; then docker rm -f "$name"; fi
+docker pull "$image"
+if [ -n "$current" ]; then docker rm -f "$name"; fi
 docker run -d --name "$name" --restart unless-stopped --network host --cap-add NET_ADMIN%s \
-  -v "$data:$destination" -e FLYX_AGENT_DATA_DIR="$destination" \
-  -e FLYX_AGENT_ADDR=%s -e FLUX_AGENT_ADDR=%s \
-  -e FLYX_AGENT_SECRET=%s -e FLUX_AGENT_SECRET=%s "$image"`,
-		flyxImagePattern(owner), quote("ghcr.io/"+owner+"/flyx-agent:"+version), quote("ghcr.io/"+owner+"/flux-agent:"+version), privilegedFlag, quote(panelAddr), quote(panelAddr), quote(secret), quote(secret))
+  -v "$data:/etc/flyx-bblb-agent" -e FLYX_BBLB_AGENT_DATA_DIR="/etc/flyx-bblb-agent" \
+  -e FLYX_BBLB_AGENT_ADDR=%s -e FLYX_BBLB_AGENT_SECRET=%s "$image"`,
+		quote("ghcr.io/"+owner+"/flyx-bblb-agent:"+version), privilegedFlag, quote(panelAddr), quote(secret))
 	return "sh -c " + quote(script)
 }
 
@@ -541,36 +513,30 @@ func dockerComposeInstallCommand(version, panelAddr, secret string, privileged b
 	}
 	// Compose interpolates "$" in values; doubling it keeps the secret intact.
 	value := func(v string) string { return strconv.Quote(strings.ReplaceAll(v, "$", "$$")) }
-	return fmt.Sprintf(`case "$(docker inspect -f '{{.Config.Image}}' flux_agent 2>/dev/null || true)" in %s)
-  echo '检测到旧版 flux_agent 容器；请先使用 Docker 安装命令升级，或停止并移除旧容器后再执行。' >&2
-  exit 1;;
-esac
-mkdir -p /opt/docker/flyx-agent
+	return fmt.Sprintf(`mkdir -p /opt/docker/flyx-bblb-agent
 # The file holds the node secret: create it unreadable to other users.
-(umask 077 && cat > /opt/docker/flyx-agent/docker-compose.yaml) <<'EOF'
+(umask 077 && cat > /opt/docker/flyx-bblb-agent/docker-compose.yaml) <<'EOF'
 services:
-  flyx-agent:
-    image: ghcr.io/%s/flyx-agent:%s
-    container_name: flyx-agent
+  flyx-bblb-agent:
+    image: ghcr.io/%s/flyx-bblb-agent:%s
+    container_name: flyx-bblb-agent
     restart: unless-stopped
     network_mode: host
     cap_add:
       - NET_ADMIN
 %s    volumes:
-      - /etc/flyx-agent:/etc/flyx-agent
+      - /etc/flyx-bblb-agent:/etc/flyx-bblb-agent
     environment:
-      FLYX_AGENT_DATA_DIR: "/etc/flyx-agent"
-      FLYX_AGENT_ADDR: %s
-      FLUX_AGENT_ADDR: %s
-      FLYX_AGENT_SECRET: %s
-      FLUX_AGENT_SECRET: %s
+      FLYX_BBLB_AGENT_DATA_DIR: "/etc/flyx-bblb-agent"
+      FLYX_BBLB_AGENT_ADDR: %s
+      FLYX_BBLB_AGENT_SECRET: %s
 EOF
-chmod 600 /opt/docker/flyx-agent/docker-compose.yaml
-if docker container inspect flyx-agent >/dev/null 2>&1; then
-  docker rm -f flyx-agent >/dev/null
+chmod 600 /opt/docker/flyx-bblb-agent/docker-compose.yaml
+if docker container inspect flyx-bblb-agent >/dev/null 2>&1; then
+  docker rm -f flyx-bblb-agent >/dev/null
 fi
-docker compose -f /opt/docker/flyx-agent/docker-compose.yaml up -d`,
-		flyxImagePattern(owner), owner, version, privilegedLine, value(panelAddr), value(panelAddr), value(secret), value(secret))
+docker compose -f /opt/docker/flyx-bblb-agent/docker-compose.yaml up -d`,
+		owner, version, privilegedLine, value(panelAddr), value(secret))
 }
 
 func (h *Handler) nodeUpdateOrder(w http.ResponseWriter, r *http.Request) {

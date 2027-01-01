@@ -1,27 +1,25 @@
 <div align="center">
 
-<img src="doc/public/logo.png" width="88" alt="FLYX" />
+<img src="doc/public/logo.png" width="88" alt="FLYX-BBLB" />
 
-# FLYX
+# FLYX-BBLB
 
-**Modern Traffic Forwarding & Multi-Kernel Proxy Node Panel**
+**FLYX-BBLB Private Edition — Modern Traffic Forwarding & Multi-Kernel Proxy Node Panel**
 
 Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distribution, and lightweight multi-user quotas in one clean panel.
 
-[![Release](https://img.shields.io/github/v/release/A-1024/flyx?style=flat-square&color=111827)](https://github.com/A-1024/flyx/releases)
-[![License](https://img.shields.io/github/license/A-1024/flyx?style=flat-square&color=2563eb)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/BBLB-Byte/FLYX-BBLB?style=flat-square&color=111827)](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
+[![License](https://img.shields.io/github/license/BBLB-Byte/FLYX-BBLB?style=flat-square&color=2563eb)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=flat-square&logo=go&logoColor=white)](go-backend/go.mod)
 [![React](https://img.shields.io/badge/React-Vite%20%2B%20Tailwind-61DAFB?style=flat-square&logo=react&logoColor=111827)](vite-frontend/package.json)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-Releases-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_notify)
-[![Telegram Community](https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/flyx_chat)
 
 [简体中文](README.md) · **English**
 
-[🚀 Live Demo (Admin & User Views)](https://a-1024.github.io/flyx/demo/) · [📖 Documentation](https://a-1024.github.io/flyx/) · [⚡ Quick Start](https://a-1024.github.io/flyx/guide/getting-started) · [📦 Releases](https://github.com/A-1024/flyx/releases)
+[🚀 Live Demo (Admin & User Views)](https://bblb-byte.github.io/FLYX-BBLB/demo/) · [📖 Documentation](https://bblb-byte.github.io/FLYX-BBLB/) · [⚡ Quick Start](https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started) · [📦 Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)
 
 <br />
 
-<img src="doc/public/screenshots/dark-en.png" alt="FLYX Dashboard (Dark & English)" width="960" />
+<img src="doc/public/screenshots/dark-en.png" alt="FLYX-BBLB Dashboard (Dark & English)" width="960" />
 
 </div>
 
@@ -48,7 +46,7 @@ Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distributi
 
 ## ✨ Key Features
 
-**3.12.3** adds optional server quota protection with automatic recovery after reset. It is off by default and requires Agent 3.12.3 or later. Xray and sing-box inbounds can bind direct traffic to a specific source IP. Server address changes also update managed relays and allowlists. See the [changelog](doc/changelog.md).
+**FLYX-BBLB 1.0.0** is the first BBLB-Byte edition, adding optional server quota protection with automatic recovery after reset. It is off by default and requires Agent 1.0.0 or later. Xray and sing-box inbounds can bind direct traffic to a specific source IP. Server address changes also update managed relays and allowlists. See the [changelog](doc/changelog.md).
 
 - **Multi-Kernel Deployment & Port 443 SNI Multiplexing**: Install and manage **Xray**, **sing-box**, **Snell v4 / v5 / v6**, and **Mieru (`mita`)** per server (two-column kernel cards, one-click dark terminal logs & restart, segmented agent install modal) with one-click presets for VLESS Reality (post-quantum & `xver`), VLESS XHTTP, Hysteria2 (port hopping / Salamander obfs), TUIC, AnyTLS, NaïveProxy, ShadowTLS, Shadowsocks / SS2022, and Mieru. Supports server-range auto port allocation, TCP/UDP L4 port sharing, custom share port overrides, and **agent-native TCP SNI port 443 multiplexing** (share port 443 across multiple proxy protocols and panel HTTPS with wildcard SNI, fallback, and zero-downtime hot reload).
 - **Automated TLS Certificates**: Supports self-signed certs, existing server certs, or automatic ACME issuance & renewal via sing-box (HTTP, Cloudflare, and Aliyun DNS).
@@ -79,12 +77,12 @@ Manage servers, multi-kernel proxy nodes, relay tunnels, subscription distributi
 ### 1. Install the Panel (Docker required)
 
 ```bash
-curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 Select `1. Install Panel`, then visit `http://<SERVER_IP>:6366`:
 - Default credentials: `admin_user` / `admin_user` (you will be prompted to change them on first sign-in)
-- As of 3.11.1, the installer can set up HTTPS for your domain with automatic certificate issuance and renewal through Caddy or a certificate you provide. Existing panels can use the installer's HTTPS management menu. [Installation guide](https://a-1024.github.io/flyx/guide/install)
+- As of 3.11.1, the installer can set up HTTPS for your domain with automatic certificate issuance and renewal through Caddy or a certificate you provide. Existing panels can use the installer's HTTPS management menu. [Installation guide](https://bblb-byte.github.io/FLYX-BBLB/guide/install)
 - Future upgrades can be triggered directly from **Settings → System & Upgrade**
 
 ### 2. Connect Servers (Node Agent)
@@ -93,7 +91,7 @@ Open **Servers → New Server** in the panel and run the generated install comma
 
 ### 3. Try the Live Demo
 
-No installation needed — open the **[FLYX Live Demo](https://a-1024.github.io/flyx/demo/)** and use the floating demo card to switch between **Administrator / User** views and **Chinese / English** in real time.
+No installation needed — open the **[FLYX-BBLB Live Demo](https://bblb-byte.github.io/FLYX-BBLB/demo/)** and use the floating demo card to switch between **Administrator / User** views and **Chinese / English** in real time.
 
 ---
 
@@ -104,32 +102,7 @@ No installation needed — open the **[FLYX Live Demo](https://a-1024.github.io/
 
 ---
 
-## 🤝 Infrastructure Support
+## 🤝 Contributing
 
-<table>
-  <tr>
-    <td align="center" valign="middle" width="280">
-      <a href="https://www.vultr.com/">
-        <img src="https://upload.wikimedia.org/wikipedia/en/b/b6/Vultr_Logo_2026.svg" alt="Vultr" width="175" />
-      </a>
-    </td>
-    <td align="center" valign="middle" width="280">
-      <a href="https://ciallonet.works/aff.php?aff=215">
-        <img src="https://ciallonet.works/templates/lagom2/assets/img/logo/logo_small.878582245.png" alt="Ciallo Network" width="140" />
-      </a>
-    </td>
-  </tr>
-</table>
-
-- Thanks to [Vultr](https://www.vultr.com/) for providing cloud infrastructure credits through its Open Source Credits Program to support the open-source development and maintenance of FLYX.
-- Thanks to [Ciallo Network](https://ciallonet.works/aff.php?aff=215) for sponsoring a server for FLYX.
-
-## ⭐ Support the Project (USDT)
-
-Thank you to [@AEFSX](https://github.com/AEFSX) for donating a server to FLYX.
-
-| Network | Address |
-| --- | --- |
-| **BNB (BEP20)** | `0x736f077bb3717b467d3da1576828dd6cbe089015` |
-| **TRC20** | `TWjh5CRZ2qe1NxzPgHWkwLA9zgMUfjijpH` |
-| **Polygon** | `0x736f077bb3717b467d3da1576828dd6cbe089015` |
+- Bug reports and feature requests: [GitHub Issues](https://github.com/BBLB-Byte/FLYX-BBLB/issues)
+- Source repository: [BBLB-Byte/FLYX-BBLB](https://github.com/BBLB-Byte/FLYX-BBLB)

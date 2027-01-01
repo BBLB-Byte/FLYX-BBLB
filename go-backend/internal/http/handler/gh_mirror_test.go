@@ -18,8 +18,8 @@ func fakeGitHubMirrorUpstream(t *testing.T, down *atomic.Bool) map[string]*atomi
 	t.Helper()
 	hits := map[string]*atomic.Int32{}
 	for _, p := range []string{
-		"/A-1024/flyx/releases/download/3.3.6/gost-amd64",
-		"/blob/gost-amd64",
+		"/BBLB-Byte/FLYX-BBLB/releases/download/3.3.6/flyx-bblb-agent-amd64",
+		"/blob/flyx-bblb-agent-amd64",
 		"/v2fly/geoip/releases/latest",
 		"/v2fly/geoip/releases/download/202610/geoip.dat",
 		"/repos/XTLS/Xray-core/releases",
@@ -36,10 +36,10 @@ func fakeGitHubMirrorUpstream(t *testing.T, down *atomic.Bool) map[string]*atomi
 			return
 		}
 		switch r.URL.Path {
-		case "/A-1024/flyx/releases/download/3.3.6/gost-amd64":
+		case "/BBLB-Byte/FLYX-BBLB/releases/download/3.3.6/flyx-bblb-agent-amd64":
 			// GitHub sends release files on to its asset host.
-			http.Redirect(w, r, "/blob/gost-amd64", http.StatusFound)
-		case "/blob/gost-amd64":
+			http.Redirect(w, r, "/blob/flyx-bblb-agent-amd64", http.StatusFound)
+		case "/blob/flyx-bblb-agent-amd64":
 			_, _ = w.Write([]byte("agent-binary"))
 		// A moved repository: GitHub sends old URLs on.
 		case "/example/old/releases/latest":
@@ -95,7 +95,7 @@ func mirrorGet(t *testing.T, target string, header ...string) *httptest.Response
 func TestGithubMirrorCachesReleaseFiles(t *testing.T) {
 	var down atomic.Bool
 	hits := fakeGitHubMirrorUpstream(t, &down)
-	const file = "https://github.com/A-1024/flyx/releases/download/3.3.6/gost-amd64"
+	const file = "https://github.com/BBLB-Byte/FLYX-BBLB/releases/download/3.3.6/flyx-bblb-agent-amd64"
 
 	for i := 0; i < 3; i++ {
 		rec := mirrorGet(t, file)
@@ -106,7 +106,7 @@ func TestGithubMirrorCachesReleaseFiles(t *testing.T) {
 			t.Fatalf("content length: %q", rec.Header().Get("Content-Length"))
 		}
 	}
-	if n := hits["/blob/gost-amd64"].Load(); n != 1 {
+	if n := hits["/blob/flyx-bblb-agent-amd64"].Load(); n != 1 {
 		t.Fatalf("upstream fetched %d times, want 1", n)
 	}
 	// Slashes merged by nginx / ServeMux, and ranges, work too.
@@ -181,18 +181,18 @@ func TestGithubMirrorRefreshesAPIAndServesStale(t *testing.T) {
 
 func TestGithubMirrorRefusesOtherRepos(t *testing.T) {
 	for _, owner := range []string{"kure29", "seren233"} {
-		if _, err := parseGHMirrorPath("https://github.com/"+owner+"/flyx/releases/latest", ""); err == nil {
+		if _, err := parseGHMirrorPath("https://github.com/"+owner+"/other/releases/latest", ""); err == nil {
 			t.Errorf("former release owner %s is still allowed", owner)
 		}
 	}
 	for _, target := range []string{
 		"https://github.com/someone/else/releases/download/v1/file",
-		"https://github.com/A-1024/flyx/archive/refs/heads/main.zip",
-		"https://github.com/A-1024/flyx/releases/download/../../x/y",
+		"https://github.com/BBLB-Byte/FLYX-BBLB/archive/refs/heads/main.zip",
+		"https://github.com/BBLB-Byte/FLYX-BBLB/releases/download/../../x/y",
 		"https://api.github.com/repos/someone/else/releases",
 		"https://api.github.com/user",
 		"https://raw.githubusercontent.com/someone/else/main/x",
-		"https://example.com/A-1024/flyx/releases/download/v1/file",
+		"https://example.com/BBLB-Byte/FLYX-BBLB/releases/download/v1/file",
 		"https://gist.github.com/x",
 	} {
 		if rec := mirrorGet(t, target); rec.Code != http.StatusNotFound {

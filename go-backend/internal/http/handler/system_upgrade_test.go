@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +18,8 @@ import (
 )
 
 func TestSelectComposeAssetUsesIPv6Template(t *testing.T) {
-	exec := &systemUpgradeExecutor{deployDir: "/opt/flvx-panel", backendContainer: "flux-panel-backend"}
-	compose := []byte("networks:\n  gost-network:\n    enable_ipv6: true\n")
+	exec := &systemUpgradeExecutor{deployDir: "/opt/flyx-bblb-panel", backendContainer: "flyx-bblb-panel-backend"}
+	compose := []byte("networks:\n  flyx-bblb-network:\n    enable_ipv6: true\n")
 
 	if got := exec.selectComposeAsset(compose); got != "docker-compose-v6.yml" {
 		t.Fatalf("selectComposeAsset() = %q, want %q", got, "docker-compose-v6.yml")
@@ -66,7 +67,7 @@ func TestDownloadReleaseAssetUsesGithubProxyWhenEnabled(t *testing.T) {
 		t.Fatalf("downloadReleaseAsset() data = %q, want compose data", string(data))
 	}
 
-	wantURL := "https://proxy.example.com/https://example.invalid/A-1024/flyx/releases/download/2.1.9/docker-compose-v4.yml"
+	wantURL := "https://proxy.example.com/https://example.invalid/BBLB-Byte/FLYX-BBLB/releases/download/2.1.9/docker-compose-v4.yml"
 	if gotURL != wantURL {
 		t.Fatalf("download URL = %q, want %q", gotURL, wantURL)
 	}
@@ -107,11 +108,11 @@ func TestDownloadReleaseAssetRejectsOversizedBody(t *testing.T) {
 func TestSelectComposeAssetUsesIPv6TemplateForYAMLVariants(t *testing.T) {
 	exec := &systemUpgradeExecutor{deployDir: "/opt/flvx-panel", backendContainer: "flux-panel-backend"}
 	for _, compose := range [][]byte{
-		[]byte("networks:\n  gost-network:\n    enable_ipv6:true\n"),
-		[]byte("networks:\n  gost-network:\n    enable_ipv6: True\n"),
-		[]byte("networks:\n  gost-network:\n    enable_ipv6: \"true\"\n"),
-		[]byte("networks:\n  gost-network:\n    enable_ipv6: 'true'\n"),
-		[]byte("networks:\n  gost-network:\n    enable_ipv6: true # comment\n"),
+		[]byte("networks:\n  flyx-bblb-network:\n    enable_ipv6:true\n"),
+		[]byte("networks:\n  flyx-bblb-network:\n    enable_ipv6: True\n"),
+		[]byte("networks:\n  flyx-bblb-network:\n    enable_ipv6: \"true\"\n"),
+		[]byte("networks:\n  flyx-bblb-network:\n    enable_ipv6: 'true'\n"),
+		[]byte("networks:\n  flyx-bblb-network:\n    enable_ipv6: true # comment\n"),
 	} {
 		if got := exec.selectComposeAsset(compose); got != "docker-compose-v6.yml" {
 			t.Fatalf("selectComposeAsset(%q) = %q, want %q", string(compose), got, "docker-compose-v6.yml")
@@ -131,11 +132,11 @@ func TestSelectComposeAssetFallsBackToIPv4Template(t *testing.T) {
 func TestUpdateEnvVersionReplacesExistingValue(t *testing.T) {
 	dir := t.TempDir()
 	envPath := filepath.Join(dir, ".env")
-	if err := os.WriteFile(envPath, []byte("FLUX_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o644); err != nil {
+	if err := os.WriteFile(envPath, []byte("FLYX_BBLB_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 	if err := exec.updateEnvVersion(envPath, "2.1.9"); err != nil {
 		t.Fatalf("updateEnvVersion() error = %v", err)
 	}
@@ -145,7 +146,7 @@ func TestUpdateEnvVersionReplacesExistingValue(t *testing.T) {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
 
-	want := "FLUX_VERSION=2.1.9\nJWT_SECRET=test\nFLYX_VERSION=2.1.9\n"
+	want := "FLYX_BBLB_VERSION=2.1.9\nJWT_SECRET=test\n"
 	if string(data) != want {
 		t.Fatalf("env content = %q, want %q", string(data), want)
 	}
@@ -158,7 +159,7 @@ func TestUpdateEnvVersionAppendsMissingValue(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 	if err := exec.updateEnvVersion(envPath, "2.1.9"); err != nil {
 		t.Fatalf("updateEnvVersion() error = %v", err)
 	}
@@ -168,7 +169,7 @@ func TestUpdateEnvVersionAppendsMissingValue(t *testing.T) {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
 
-	want := "JWT_SECRET=test\nFLYX_VERSION=2.1.9\nFLUX_VERSION=2.1.9\n"
+	want := "JWT_SECRET=test\nFLYX_BBLB_VERSION=2.1.9\n"
 	if string(data) != want {
 		t.Fatalf("env content = %q, want %q", string(data), want)
 	}
@@ -184,7 +185,7 @@ func TestUpdateEnvVersionRejectsUnsafeValue(t *testing.T) {
 				t.Fatalf("WriteFile() error = %v", err)
 			}
 
-			exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+			exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 			if err := exec.updateEnvVersion(envPath, version); err == nil {
 				t.Fatal("expected unsafe version to fail validation")
 			}
@@ -209,7 +210,7 @@ func TestUpdateEnvVersionAcceptsVersionLabels(t *testing.T) {
 				t.Fatalf("WriteFile() error = %v", err)
 			}
 
-			exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+			exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 			if err := exec.updateEnvVersion(envPath, version); err != nil {
 				t.Fatalf("updateEnvVersion() error = %v", err)
 			}
@@ -218,13 +219,16 @@ func TestUpdateEnvVersionAcceptsVersionLabels(t *testing.T) {
 }
 
 func TestUpdateEnvVersionPreservesFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX file modes are not enforced on Windows")
+	}
 	dir := t.TempDir()
 	envPath := filepath.Join(dir, ".env")
-	if err := os.WriteFile(envPath, []byte("FLUX_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o600); err != nil {
+	if err := os.WriteFile(envPath, []byte("FLYX_BBLB_VERSION=2.1.8\nJWT_SECRET=test\n"), 0o600); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 	if err := exec.updateEnvVersion(envPath, "2.1.9"); err != nil {
 		t.Fatalf("updateEnvVersion() error = %v", err)
 	}
@@ -357,7 +361,7 @@ func TestUpgradeBackupUsesStablePathAndRestoreRestoresOriginal(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 	backupPath, err := exec.backupFile(path)
 	if err != nil {
 		t.Fatalf("backupFile() error = %v", err)
@@ -388,7 +392,7 @@ func TestRestoreBackupPreservesOriginalFileMode(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
+	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flyx-bblb-panel-backend"}
 	if _, err := exec.backupFile(path); err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}

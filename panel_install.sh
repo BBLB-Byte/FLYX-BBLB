@@ -8,7 +8,7 @@ export LC_ALL=C
 
 
 # GitHub repo used for release downloads
-REPO="A-1024/flyx"
+REPO="BBLB-Byte/FLYX-BBLB"
 
 # 固定版本号（Release 构建时自动填充，留空则获取最新版）
 PINNED_VERSION=""
@@ -16,9 +16,9 @@ PINNED_VERSION=""
 # 镜像加速配置（可由面板传入或交互式询问）
 PROXY_ENABLED="${PROXY_ENABLED:-}"
 PROXY_URL="${PROXY_URL:-}"
-DEFAULT_PANEL_BACKEND_CONTAINER="flyx-panel-backend"
-DEFAULT_PANEL_POSTGRES_CONTAINER="flyx-panel-postgres"
-DEFAULT_PANEL_DEPLOY_DIR="/opt/flyx-panel"
+DEFAULT_PANEL_BACKEND_CONTAINER="flyx-bblb-panel-backend"
+DEFAULT_PANEL_POSTGRES_CONTAINER="flyx-bblb-panel-postgres"
+DEFAULT_PANEL_DEPLOY_DIR="/opt/flyx-bblb-panel"
 PANEL_SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 # 镜像加速
@@ -102,8 +102,8 @@ resolve_version() {
     echo "$VERSION"
     return 0
   fi
-  if [[ -n "${FLYX_VERSION:-}" ]]; then
-    echo "$FLYX_VERSION"
+  if [[ -n "${FLYX_BBLB_VERSION:-}" ]]; then
+    echo "$FLYX_BBLB_VERSION"
     return 0
   fi
   if [[ -n "${FLUX_VERSION:-}" ]]; then
@@ -349,41 +349,40 @@ get_container_compose_label() {
 }
 
 # Recognize existing deployments only. All new pulls use the release owner.
-FLYX_LEGACY_IMAGE_OWNERS="kure29 seren233"
+FLYX_BBLB_LEGACY_IMAGE_OWNERS="kure29 seren233"
 
-# Images of this project live under ghcr.io/<owner>/; flux-panel and FLVX
-# publish theirs elsewhere. One prefix per line, the current owner first.
-flyx_image_prefixes() {
+# Existing FLYX-derived deployments can still be detected here. New pulls use
+# the current BBLB-Byte owner.
+flyx_bblb_image_prefixes() {
   local owner
-  for owner in "${REPO%%/*}" $FLYX_LEGACY_IMAGE_OWNERS; do
+  for owner in "${REPO%%/*}" $FLYX_BBLB_LEGACY_IMAGE_OWNERS; do
     printf 'ghcr.io/%s/\n' "$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')"
   done | awk '!seen[$0]++'
 }
 
-is_flyx_image() {
+is_flyx_bblb_image() {
   local prefix
   while IFS= read -r prefix; do
     [[ -n "$prefix" && "$1" == "$prefix"* ]] && return 0
-  done < <(flyx_image_prefixes)
+  done < <(flyx_bblb_image_prefixes)
   return 1
 }
 
-# flux-panel, FLVX and FLYX before 3.4.0 all name the backend
-# flux-panel-backend; only a container running our image is this panel.
-is_flyx_container() {
+# Existing and current deployments are recognized by the image owner prefix.
+is_flyx_bblb_container() {
   local image
   image=$(docker inspect -f '{{.Config.Image}}' "$1" 2>/dev/null || true)
-  is_flyx_image "$image"
+  is_flyx_bblb_image "$image"
 }
 
 # The same check for a deployment directory: its compose file must pull our
 # images, so another panel's .env and docker-compose.yml are never touched.
-is_flyx_deploy_dir() {
+is_flyx_bblb_deploy_dir() {
   [[ -f "$1/.env" && -f "$1/docker-compose.yml" ]] || return 1
   local prefix
   while IFS= read -r prefix; do
     [[ -n "$prefix" ]] && grep -Fq "$prefix" "$1/docker-compose.yml" && return 0
-  done < <(flyx_image_prefixes)
+  done < <(flyx_bblb_image_prefixes)
   return 1
 }
 
@@ -393,9 +392,9 @@ detect_panel_backend() {
     configured=$(get_env_var PANEL_BACKEND_CONTAINER "${PANEL_DEPLOY_DIR:-.}/.env" || true)
   fi
   if [[ -n "$configured" ]]; then printf '%s' "$configured"; return; fi
-  current=$(docker inspect -f '{{.Name}}' flyx-panel-backend 2>/dev/null || true)
+  current=$(docker inspect -f '{{.Name}}' flyx-bblb-panel-backend 2>/dev/null || true)
   legacy=$(docker inspect -f '{{.Name}}' flux-panel-backend 2>/dev/null || true)
-  if [[ -n "$legacy" ]] && ! is_flyx_container flux-panel-backend; then
+  if [[ -n "$legacy" ]] && ! is_flyx_bblb_container flux-panel-backend; then
     legacy=""
   fi
   if [[ -n "$current" && -n "$legacy" ]]; then
@@ -406,19 +405,14 @@ detect_panel_backend() {
 }
 
 write_new_panel_identity() {
-  local backend=flyx-panel-backend frontend=flyx-panel-frontend postgres=flyx-panel-postgres
-  local sqlite_volume=flyx-sqlite-data postgres_volume=flyx-postgres-data network=flyx-network
-  # Installing an older release must use names its Compose file understands.
-  if [[ -f docker-compose.yml ]] && ! grep -Fq 'FLYX_SQLITE_VOLUME' docker-compose.yml; then
-    backend=flux-panel-backend frontend=vite-frontend postgres=flux-panel-postgres
-    sqlite_volume=sqlite_data postgres_volume=postgres_data network=gost-network
-  fi
+  local backend=flyx-bblb-panel-backend frontend=flyx-bblb-panel-frontend postgres=flyx-bblb-panel-postgres
+  local sqlite_volume=flyx-bblb-sqlite-data postgres_volume=flyx-bblb-postgres-data network=flyx-bblb-network
   upsert_env_var .env PANEL_BACKEND_CONTAINER "$backend"
   upsert_env_var .env PANEL_FRONTEND_CONTAINER "$frontend"
   upsert_env_var .env PANEL_POSTGRES_CONTAINER "$postgres"
-  upsert_env_var .env FLYX_SQLITE_VOLUME "$sqlite_volume"
-  upsert_env_var .env FLYX_POSTGRES_VOLUME "$postgres_volume"
-  upsert_env_var .env FLYX_NETWORK "$network"
+  upsert_env_var .env FLYX_BBLB_SQLITE_VOLUME "$sqlite_volume"
+  upsert_env_var .env FLYX_BBLB_POSTGRES_VOLUME "$postgres_volume"
+  upsert_env_var .env FLYX_BBLB_NETWORK "$network"
   PANEL_BACKEND_CONTAINER="$backend"
   PANEL_POSTGRES_CONTAINER="$postgres"
 }
@@ -435,7 +429,7 @@ resolve_panel_deployment() {
   # Older in-panel upgrades ran Compose inside a helper container, which left
   # the label pointing at the container path (/opt/flvx-panel) instead of the
   # real deployment. Prefer the current directory when only it has the files.
-  if [[ -n "$label_dir" && ! -f "$label_dir/docker-compose.yml" ]] && is_flyx_deploy_dir .; then
+  if [[ -n "$label_dir" && ! -f "$label_dir/docker-compose.yml" ]] && is_flyx_bblb_deploy_dir .; then
     echo "⚠️ 容器标签记录的部署目录 $label_dir 中没有 docker-compose.yml，改用当前目录 $(pwd -P)"
     label_dir=""
   fi
@@ -444,12 +438,12 @@ resolve_panel_deployment() {
     deploy_dir="$requested_dir"
   elif [[ -n "$label_dir" ]]; then
     deploy_dir="$label_dir"
-  elif is_flyx_deploy_dir .; then
+  elif is_flyx_bblb_deploy_dir .; then
     deploy_dir=$(pwd -P)
-  elif is_flyx_deploy_dir "$DEFAULT_PANEL_DEPLOY_DIR"; then
+  elif is_flyx_bblb_deploy_dir "$DEFAULT_PANEL_DEPLOY_DIR"; then
     deploy_dir="$DEFAULT_PANEL_DEPLOY_DIR"
   else
-    echo "❌ 无法识别 FLYX 面板部署目录：未找到 FLYX 容器的 Compose 标签，当前目录和 $DEFAULT_PANEL_DEPLOY_DIR 也没有 FLYX 的部署配置"
+    echo "❌ 无法识别 FLYX-BBLB 面板部署目录：未找到 FLYX-BBLB 容器的 Compose 标签，当前目录和 $DEFAULT_PANEL_DEPLOY_DIR 也没有 FLYX-BBLB 的部署配置"
     return 1
   fi
 
@@ -597,7 +591,7 @@ download_panel_update_compose() {
 }
 
 validate_panel_update_compose() {
-  if ! FLYX_VERSION="$LATEST_VERSION" FLUX_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" config -q; then
+  if ! FLYX_BBLB_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" config -q; then
     echo "❌ 新 Compose 配置校验失败，更新终止"
     return 1
   fi
@@ -642,8 +636,8 @@ backup_postgres_for_update() {
 
   postgres_db=$(get_env_var "POSTGRES_DB" || true)
   postgres_user=$(get_env_var "POSTGRES_USER" || true)
-  postgres_db=${postgres_db:-flux_panel}
-  postgres_user=${postgres_user:-flux_panel}
+  postgres_db=${postgres_db:-flyx_bblb_panel}
+  postgres_user=${postgres_user:-flyx_bblb_panel}
 
   if ! docker exec "$PANEL_POSTGRES_CONTAINER" pg_dump -U "$postgres_user" "$postgres_db" > "$destination"; then
     rm -f "$destination"
@@ -694,9 +688,9 @@ pull_panel_update_images() {
   local db_type="$1"
 
   if [[ "$db_type" == "postgres" ]]; then
-    FLYX_VERSION="$LATEST_VERSION" FLUX_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" pull backend frontend postgres
+    FLYX_BBLB_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" pull backend frontend postgres
   else
-    FLYX_VERSION="$LATEST_VERSION" FLUX_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" pull backend frontend
+    FLYX_BBLB_VERSION="$LATEST_VERSION" run_panel_compose -f "$UPDATE_COMPOSE_CANDIDATE" pull backend frontend
   fi
 }
 
@@ -706,7 +700,7 @@ activate_panel_update_files() {
     return 1
   fi
   UPDATE_COMPOSE_CANDIDATE=""
-  if ! upsert_env_var ".env" "FLYX_VERSION" "$LATEST_VERSION" || ! upsert_env_var ".env" "FLUX_VERSION" "$LATEST_VERSION"; then
+  if ! upsert_env_var ".env" "FLYX_BBLB_VERSION" "$LATEST_VERSION"; then
     echo "❌ 更新版本配置失败"
     return 1
   fi
@@ -858,7 +852,7 @@ port_in_use() {
   fi
 }
 
-# flux-panel and FLVX default to the same ports; suggest the next free one
+# Suggest the next free panel port when the defaults are occupied.
 # so the panels can run side by side.
 next_free_port() {
   local port="$1" skip="${2:-}"
@@ -908,8 +902,8 @@ get_config_params() {
       ;;
   esac
 
-  POSTGRES_DB="flyx_panel"
-  POSTGRES_USER="flyx_panel"
+  POSTGRES_DB="flyx_bblb_panel"
+  POSTGRES_USER="flyx_bblb_panel"
   POSTGRES_PASSWORD=$(generate_random)
 
   if [[ "$DB_TYPE" == "postgres" ]]; then
@@ -923,17 +917,17 @@ get_config_params() {
 }
 
 # New installs get their own directory: the Compose project is named after
-# it, and flux-panel / FLVX keep their .env and docker-compose.yml in /root.
+# it; legacy deployments may still keep their files in /root.
 prepare_panel_install_dir() {
   local dir="${PANEL_DEPLOY_DIR:-$DEFAULT_PANEL_DEPLOY_DIR}" confirm
   mkdir -p "$dir" || return 1
   cd "$dir" || return 1
   if [[ -f .env || -f docker-compose.yml ]]; then
-    if ! is_flyx_deploy_dir .; then
+    if ! is_flyx_bblb_deploy_dir .; then
       echo "❌ $dir 中已有其他面板的部署文件，请用 PANEL_DEPLOY_DIR 指定一个空目录"
       return 1
     fi
-    read -p "⚠️ $dir 已有 FLYX 面板配置，重新安装会覆盖 .env（JWT 密钥等），继续吗？(y/N): " confirm
+    read -p "⚠️ $dir 已有 FLYX-BBLB 面板配置，重新安装会覆盖 .env（JWT 密钥等），继续吗？(y/N): " confirm
     [[ "$confirm" == "y" || "$confirm" == "Y" ]] || return 1
   fi
   echo "📁 部署目录：$(pwd -P)"
@@ -966,8 +960,7 @@ install_panel() {
 JWT_SECRET=$JWT_SECRET
 FRONTEND_PORT=$FRONTEND_PORT
 BACKEND_PORT=$BACKEND_PORT
-FLYX_VERSION=$RESOLVED_VERSION
-FLUX_VERSION=$RESOLVED_VERSION
+FLYX_BBLB_VERSION=$RESOLVED_VERSION
 
 DB_TYPE=$DB_TYPE
 DATABASE_URL=$DATABASE_URL
@@ -1006,7 +999,7 @@ EOF
     echo "🌐 访问地址: http://服务器IP:$FRONTEND_PORT"
   fi
   echo "📖 部署完成后请阅读下使用文档，求求了啊，不要上去就是一顿操作"
-  echo "📚 文档地址: https://a-1024.github.io/flyx/guide/getting-started"
+  echo "📚 文档地址: https://bblb-byte.github.io/FLYX-BBLB/guide/getting-started"
   echo "💡 默认管理员账号: admin_user / admin_user"
   echo "⚠️  登录后请立即修改默认密码！"
 
@@ -1109,8 +1102,8 @@ migrate_to_postgres() {
   postgres_user=$(get_env_var "POSTGRES_USER")
   postgres_password=$(get_env_var "POSTGRES_PASSWORD")
 
-  postgres_db=${postgres_db:-flux_panel}
-  postgres_user=${postgres_user:-flux_panel}
+  postgres_db=${postgres_db:-flyx_bblb_panel}
+  postgres_user=${postgres_user:-flyx_bblb_panel}
   postgres_password=${postgres_password:-$(generate_random)}
 
   upsert_env_var ".env" "POSTGRES_DB" "$postgres_db"
@@ -1119,12 +1112,12 @@ migrate_to_postgres() {
 
   echo "🛑 停止当前服务..."
   resolve_panel_deployment || return 1
-  sqlite_volume=$(get_env_var FLYX_SQLITE_VOLUME)
-  sqlite_volume=${sqlite_volume:-sqlite_data}
-  network=$(get_env_var FLYX_NETWORK)
-  network=${network:-gost-network}
+  sqlite_volume=$(get_env_var FLYX_BBLB_SQLITE_VOLUME)
+  sqlite_volume=${sqlite_volume:-flyx-bblb-sqlite-data}
+  network=$(get_env_var FLYX_BBLB_NETWORK)
+  network=${network:-flyx-bblb-network}
   frontend_container=$(get_env_var PANEL_FRONTEND_CONTAINER)
-  frontend_container=${frontend_container:-vite-frontend}
+  frontend_container=${frontend_container:-flyx-bblb-panel-frontend}
   docker stop -t 30 "$PANEL_BACKEND_CONTAINER" 2>/dev/null || true
   docker stop -t 10 "$frontend_container" 2>/dev/null || true
   echo "⏳ 等待数据同步..."
@@ -1146,7 +1139,7 @@ migrate_to_postgres() {
 
   echo "🔄 执行 pgloader 迁移..."
   if ! docker run --rm --network "$network" -v "$sqlite_volume:/sqlite" dimitri/pgloader:latest pgloader /sqlite/gost.db "postgresql://${postgres_user}:${postgres_password}@postgres:5432/${postgres_db}"; then
-    echo "❌ pgloader 迁移失败，迁移终止（如报 28P01，可执行 docker volume rm postgres_data 后重试）"
+    echo "❌ pgloader 迁移失败，迁移终止（如报 28P01，可执行 docker volume rm flyx-bblb-postgres-data 后重试）"
     return 1
   fi
 
@@ -1203,16 +1196,16 @@ format_https_origin() {
 ensure_https_identity() {
   local caddy_container caddy_data_volume caddy_config_volume
   caddy_container=$(get_env_var "PANEL_CADDY_CONTAINER" || true)
-  caddy_data_volume=$(get_env_var "FLYX_CADDY_DATA_VOLUME" || true)
-  caddy_config_volume=$(get_env_var "FLYX_CADDY_CONFIG_VOLUME" || true)
+  caddy_data_volume=$(get_env_var "FLYX_BBLB_CADDY_DATA_VOLUME" || true)
+  caddy_config_volume=$(get_env_var "FLYX_BBLB_CADDY_CONFIG_VOLUME" || true)
 
-  caddy_container=${caddy_container:-flyx-panel-caddy}
-  caddy_data_volume=${caddy_data_volume:-flyx-caddy-data}
-  caddy_config_volume=${caddy_config_volume:-flyx-caddy-config}
+  caddy_container=${caddy_container:-flyx-bblb-panel-caddy}
+  caddy_data_volume=${caddy_data_volume:-flyx-bblb-caddy-data}
+  caddy_config_volume=${caddy_config_volume:-flyx-bblb-caddy-config}
 
   upsert_env_var ".env" "PANEL_CADDY_CONTAINER" "$caddy_container"
-  upsert_env_var ".env" "FLYX_CADDY_DATA_VOLUME" "$caddy_data_volume"
-  upsert_env_var ".env" "FLYX_CADDY_CONFIG_VOLUME" "$caddy_config_volume"
+  upsert_env_var ".env" "FLYX_BBLB_CADDY_DATA_VOLUME" "$caddy_data_volume"
+  upsert_env_var ".env" "FLYX_BBLB_CADDY_CONFIG_VOLUME" "$caddy_config_volume"
 }
 
 write_panel_https_files() {
@@ -1272,7 +1265,7 @@ EOF
 services:
   caddy:
     image: caddy:2-alpine
-    container_name: ${PANEL_CADDY_CONTAINER:-flyx-panel-caddy}
+    container_name: ${PANEL_CADDY_CONTAINER:-flyx-bblb-panel-caddy}
     restart: unless-stopped
     logging:
       driver: json-file
@@ -1306,14 +1299,14 @@ EOF
     depends_on:
       - frontend
     networks:
-      - gost-network
+      - flyx-bblb-network
 
 volumes:
   caddy_data:
-    name: ${FLYX_CADDY_DATA_VOLUME:-flyx-caddy-data}
+    name: ${FLYX_BBLB_CADDY_DATA_VOLUME:-flyx-bblb-caddy-data}
     driver: local
   caddy_config:
-    name: ${FLYX_CADDY_CONFIG_VOLUME:-flyx-caddy-config}
+    name: ${FLYX_BBLB_CADDY_CONFIG_VOLUME:-flyx-bblb-caddy-config}
     driver: local
 EOF
   } > docker-compose.override.yml
@@ -1376,7 +1369,7 @@ configure_panel_https() {
     local caddy_running=""
     local caddy_name
     caddy_name=$(get_env_var "PANEL_CADDY_CONTAINER" || true)
-    caddy_name=${caddy_name:-flyx-panel-caddy}
+    caddy_name=${caddy_name:-flyx-bblb-panel-caddy}
     caddy_running=$(docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx "$caddy_name" || true)
 
     if [[ -z "$caddy_running" ]]; then
@@ -1438,7 +1431,7 @@ configure_panel_https() {
 
   echo "🚀 启动 Caddy HTTPS 服务..."
   if ! panel_compose_up -d --force-recreate caddy; then
-    echo "❌ Caddy 启动失败，请检查端口占用或查看日志：docker logs $(get_env_var PANEL_CADDY_CONTAINER || echo flyx-panel-caddy)"
+    echo "❌ Caddy 启动失败，请检查端口占用或查看日志：docker logs $(get_env_var PANEL_CADDY_CONTAINER || echo flyx-bblb-panel-caddy)"
     return 1
   fi
 
@@ -1448,11 +1441,10 @@ configure_panel_https() {
     echo "ℹ️ 首次启动时 Caddy 会自动向 Let's Encrypt 申请证书，通常需等待 10-30 秒。"
   fi
 
-  read -p "🔐 是否同步写入 Passkey 所需环境变量 FLYX_WEBAUTHN_ORIGIN=$https_origin 并重启后端？(Y/n): " set_webauthn
+  read -p "🔐 是否同步写入 Passkey 所需环境变量 FLYX_BBLB_WEBAUTHN_ORIGIN=$https_origin 并重启后端？(Y/n): " set_webauthn
   if [[ "$set_webauthn" != "n" && "$set_webauthn" != "N" ]]; then
-    upsert_env_var ".env" "FLYX_WEBAUTHN_ORIGIN" "$https_origin"
-    upsert_env_var ".env" "FLVX_WEBAUTHN_ORIGIN" "$https_origin"
-    echo "🔄 正在应用 FLYX_WEBAUTHN_ORIGIN 到后端容器..."
+    upsert_env_var ".env" "FLYX_BBLB_WEBAUTHN_ORIGIN" "$https_origin"
+    echo "🔄 正在应用 FLYX_BBLB_WEBAUTHN_ORIGIN 到后端容器..."
     panel_compose_up -d --force-recreate backend && wait_for_backend_healthy || true
   fi
 }
@@ -1472,7 +1464,7 @@ disable_panel_https() {
   fi
 
   caddy_container=$(get_env_var "PANEL_CADDY_CONTAINER" || true)
-  caddy_container=${caddy_container:-flyx-panel-caddy}
+  caddy_container=${caddy_container:-flyx-bblb-panel-caddy}
 
   echo "🛑 停止并移除 Caddy 容器..."
   docker rm -f "$caddy_container" 2>/dev/null || true
@@ -1483,11 +1475,10 @@ disable_panel_https() {
   remove_env_var ".env" "PANEL_HTTPS_DOMAIN"
   remove_env_var ".env" "PANEL_HTTPS_PORT"
 
-  if [[ -n "$(get_env_var "FLYX_WEBAUTHN_ORIGIN" || true)" ]]; then
-    read -p "是否同时清除 .env 中的 FLYX_WEBAUTHN_ORIGIN？(y/N): " clear_origin
+  if [[ -n "$(get_env_var "FLYX_BBLB_WEBAUTHN_ORIGIN" || true)" ]]; then
+    read -p "是否同时清除 .env 中的 FLYX_BBLB_WEBAUTHN_ORIGIN？(y/N): " clear_origin
     if [[ "$clear_origin" == "y" || "$clear_origin" == "Y" ]]; then
-      remove_env_var ".env" "FLYX_WEBAUTHN_ORIGIN"
-      remove_env_var ".env" "FLVX_WEBAUTHN_ORIGIN"
+      remove_env_var ".env" "FLYX_BBLB_WEBAUTHN_ORIGIN"
       panel_compose_up -d --force-recreate backend >/dev/null 2>&1 || true
     fi
   fi
@@ -1503,7 +1494,7 @@ show_panel_https_status() {
   domain=$(get_env_var "PANEL_HTTPS_DOMAIN" || true)
   port=$(get_env_var "PANEL_HTTPS_PORT" || true)
   caddy_container=$(get_env_var "PANEL_CADDY_CONTAINER" || true)
-  caddy_container=${caddy_container:-flyx-panel-caddy}
+  caddy_container=${caddy_container:-flyx-bblb-panel-caddy}
 
   echo "==============================================="
   echo "          面板 HTTPS 状态"
@@ -1515,7 +1506,7 @@ show_panel_https_status() {
     echo "证书模式: ${mode:-unknown}"
     echo "访问地址: $origin"
     echo "Caddy 容器: $caddy_container ($status)"
-    echo "Passkey Origin: $(get_env_var FLYX_WEBAUTHN_ORIGIN || echo '未设置')"
+    echo "Passkey Origin: $(get_env_var FLYX_BBLB_WEBAUTHN_ORIGIN || echo '未设置')"
     if [[ "$status" != "not_found" ]]; then
       echo "-----------------------------------------------"
       echo "最近 25 行 Caddy 日志："

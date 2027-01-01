@@ -2261,7 +2261,7 @@ func icmpPing(target string, timeout time.Duration) (time.Duration, error) {
 		Body: &icmp.Echo{
 			ID:   id,
 			Seq:  seq,
-			Data: []byte("FLYX-PING"),
+			Data: []byte("FLYX-BBLB-PING"),
 		},
 	}
 	wb, err := wm.Marshal(nil)

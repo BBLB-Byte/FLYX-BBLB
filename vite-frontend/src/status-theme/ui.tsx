@@ -378,7 +378,7 @@ export async function getJSON<T>(path: string): Promise<Envelope<T>> {
   return res.json();
 }
 
-/** The public status API (flyxApi 1): no login, the panel's usual envelope. */
+/** The public status API (flyxBblbApi 1): no login, the panel's usual envelope. */
 export const fetchStatus = () => getJSON<PublicStatus>("/api/v1/public/status");
 
 /**

@@ -1,5 +1,5 @@
 """
-Test authentication flow for FLYX.
+Test authentication flow for FLYX-BBLB.
 Tests login, logout, session management, and protected routes.
 """
 

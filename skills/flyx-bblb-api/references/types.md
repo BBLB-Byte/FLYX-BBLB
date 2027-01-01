@@ -176,9 +176,9 @@ class FlvxClient {
   private token?: string;
 
   constructor(baseUrl?: string, username?: string, password?: string) {
-    this.baseUrl = baseUrl ?? process.env.FLYX_BASE_URL ?? "";
-    this.username = username ?? process.env.FLYX_USERNAME ?? "";
-    this.password = password ?? process.env.FLYX_PASSWORD ?? "";
+    this.baseUrl = baseUrl ?? process.env.FLYX_BBLB_BASE_URL ?? "";
+    this.username = username ?? process.env.FLYX_BBLB_USERNAME ?? "";
+    this.password = password ?? process.env.FLYX_BBLB_PASSWORD ?? "";
   }
 
   private async ensureToken(): Promise<void> {

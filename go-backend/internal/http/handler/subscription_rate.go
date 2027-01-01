@@ -51,7 +51,7 @@ func lineUser(u kernel.User, id int64, relay bool, rate *float64) kernel.User {
 	}
 	u.ID = key<<16 | u.ID
 	mac := hmac.New(sha256.New, []byte(u.Password+"\x00"+u.UUID))
-	fmt.Fprintf(mac, "flyx:line:%d", u.ID)
+	fmt.Fprintf(mac, "flyx-bblb:line:%d", u.ID)
 	sum := mac.Sum(nil)
 	uid, _ := uuid.FromBytes(sum[:16])
 	uid[6] = uid[6]&0xf | 0x40

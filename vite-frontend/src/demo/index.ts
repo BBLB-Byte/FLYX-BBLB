@@ -187,18 +187,18 @@ async function answer(config: InternalAxiosRequestConfig) {
   }
 
   if (bare === "node/install") {
-    const addr = "panel.demo.flyx.dev:6365";
+    const addr = "panel.demo.flyx-bblb.dev:6365";
     const secret = "demo8f2c4a9e1b7d3f6a0c5e2b8d4f1a";
     const makeDocker = (priv: boolean) =>
-      `sh -c 'set -eu\nname=flyx-agent\ndata=/etc/flyx-agent\nimage=ghcr.io/a-1024/flyx-agent:latest\ndocker pull "$image"\ndocker rm -f "$name" 2>/dev/null || true\ndocker run -d --name "$name" --restart unless-stopped \\\n  --network host --cap-add NET_ADMIN${priv ? " --privileged" : ""} \\\n  -v "$data:/etc/flyx-agent" \\\n  -e FLYX_AGENT_ADDR="${addr}" \\\n  -e FLYX_AGENT_SECRET="${secret}" "$image"'`;
+      `sh -c 'set -eu\nname=flyx-bblb-agent\ndata=/etc/flyx-bblb-agent\nimage=ghcr.io/bblb-byte/flyx-bblb-agent:latest\ndocker pull "$image"\ndocker rm -f "$name" 2>/dev/null || true\ndocker run -d --name "$name" --restart unless-stopped \\\n  --network host --cap-add NET_ADMIN${priv ? " --privileged" : ""} \\\n  -v "$data:/etc/flyx-bblb-agent" \\\n  -e FLYX_BBLB_AGENT_ADDR="${addr}" \\\n  -e FLYX_BBLB_AGENT_SECRET="${secret}" "$image"'`;
     const makeCompose = (priv: boolean) =>
-      `mkdir -p /opt/docker/flyx-agent\ncat <<'EOF' > /opt/docker/flyx-agent/docker-compose.yaml\nservices:\n  flyx-agent:\n    image: ghcr.io/a-1024/flyx-agent:latest\n    container_name: flyx-agent\n    restart: unless-stopped\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n${priv ? "    privileged: true\n" : ""}    volumes:\n      - /etc/flyx-agent:/etc/flyx-agent\n    environment:\n      FLYX_AGENT_ADDR: "${addr}"\n      FLYX_AGENT_SECRET: "${secret}"\nEOF\nchmod 600 /opt/docker/flyx-agent/docker-compose.yaml\ndocker compose -f /opt/docker/flyx-agent/docker-compose.yaml up -d`;
+      `mkdir -p /opt/docker/flyx-bblb-agent\ncat <<'EOF' > /opt/docker/flyx-bblb-agent/docker-compose.yaml\nservices:\n  flyx-bblb-agent:\n    image: ghcr.io/bblb-byte/flyx-bblb-agent:latest\n    container_name: flyx-bblb-agent\n    restart: unless-stopped\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n${priv ? "    privileged: true\n" : ""}    volumes:\n      - /etc/flyx-bblb-agent:/etc/flyx-bblb-agent\n    environment:\n      FLYX_BBLB_AGENT_ADDR: "${addr}"\n      FLYX_BBLB_AGENT_SECRET: "${secret}"\nEOF\nchmod 600 /opt/docker/flyx-bblb-agent/docker-compose.yaml\ndocker compose -f /opt/docker/flyx-bblb-agent/docker-compose.yaml up -d`;
 
     return {
       code: 0,
       msg: "操作成功",
       data: {
-        script: `curl -L https://github.com/A-1024/flyx/releases/latest/download/install.sh -o ./install.sh && chmod +x ./install.sh && ./install.sh -a ${addr} -s ${secret}`,
+        script: `curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/install.sh -o ./install.sh && chmod +x ./install.sh && ./install.sh -a ${addr} -s ${secret}`,
         docker: makeDocker(false),
         dockerPrivileged: makeDocker(true),
         dockerCompose: makeCompose(false),
@@ -234,7 +234,7 @@ async function answer(config: InternalAxiosRequestConfig) {
           nodeId === 1
             ? [
                 {
-                  sni: "panel.demo.flyx.dev",
+                  sni: "panel.demo.flyx-bblb.dev",
                   target: "127.0.0.1:8443",
                   proxyProtocol: false,
                   remark: "面板 HTTPS",

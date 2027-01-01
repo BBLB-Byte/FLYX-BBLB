@@ -1,19 +1,19 @@
 {
-  "name": "@flyx/skill-api",
-  "version": "2.1.9-rc4",
-  "description": "Skill for AI assistants to operate FLYX panel via REST API. Supports OpenCode, OpenClaw, Claude Code.",
+  "name": "@flyx-bblb/skill-api",
+  "version": "1.0.0",
+  "description": "Skill for AI assistants to operate FLYX-BBLB panel via REST API. Supports OpenCode, OpenClaw, Claude Code.",
   "keywords": [
     "opencode",
     "openclaw",
     "claude-code",
     "skill",
-    "flyx",
+    "flyx-bblb",
     "api",
     "traffic-forwarding",
     "gost"
   ],
   "license": "MIT",
-  "author": "FLVX Team",
+  "author": "BBLB-Byte",
   "files": [
     "SKILL.md",
     "references/**/*",
@@ -21,20 +21,20 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/A-1024/flyx.git",
-    "directory": "skills/flyx-api"
+    "url": "git+https://github.com/BBLB-Byte/FLYX-BBLB.git",
+    "directory": "skills/flyx-bblb-api"
   },
   "bugs": {
-    "url": "https://github.com/A-1024/flyx/issues"
+    "url": "https://github.com/BBLB-Byte/FLYX-BBLB/issues"
   },
-  "homepage": "https://github.com/A-1024/flyx/tree/main/skills/flyx-api#readme",
+  "homepage": "https://github.com/BBLB-Byte/FLYX-BBLB/tree/main/skills/flyx-bblb-api#readme",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org"
   },
   "opencode": {
     "skill": true,
-    "installTo": "~/.agents/skills/flyx-api"
+    "installTo": "~/.agents/skills/flyx-bblb-api"
   },
   "scripts": {
     "postinstall": "node install.cjs link",

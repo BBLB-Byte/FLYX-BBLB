@@ -1634,7 +1634,7 @@ export interface StatusTheme {
   version: string;
   author: string;
   url: string;
-  flyxApi: number;
+  flyxBblbApi: number;
   /** The settings form declared in theme.json, passed through unparsed. */
   config?: unknown;
   selected: boolean;

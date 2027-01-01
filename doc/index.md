@@ -2,28 +2,28 @@
 layout: home
 
 hero:
-  name: FLYX
+  name: FLYX-BBLB
   text: 转发 + 多内核节点面板
-  tagline: 在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户，支持中英文实时切换
+  tagline: FLYX-BBLB 私人版，在一个面板里统一管理服务器、多内核节点、中转线路、订阅分发与轻量多用户，支持中英文实时切换
   image:
     src: /screenshots/overview.png
-    alt: FLYX 控制台概览
+    alt: FLYX-BBLB 控制台概览
   actions:
     - theme: brand
       text: 快速上手
       link: /guide/getting-started
     - theme: alt
       text: 在线演示
-      link: https://a-1024.github.io/flyx/demo/
+      link: https://bblb-byte.github.io/FLYX-BBLB/demo/
     - theme: alt
       text: 基本概念
       link: /guide/concepts
     - theme: alt
       text: GitHub
-      link: https://github.com/A-1024/flyx
+      link: https://github.com/BBLB-Byte/FLYX-BBLB
     - theme: alt
-      text: Telegram 交流群
-      link: https://t.me/flyx_chat
+      text: GitHub Issues
+      link: https://github.com/BBLB-Byte/FLYX-BBLB/issues
 
 features:
   - title: 服务器流量保护与多 IP 出口

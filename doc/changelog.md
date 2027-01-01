@@ -2,7 +2,15 @@
 
 每个版本的主要变化。**升级** 一行说明除了面板以外还要不要升级节点 agent；没写的只需升级面板，见 [升级](./guide/upgrade.md)。
 
-版本下载见 [GitHub Releases](https://github.com/A-1024/flyx/releases)。
+版本下载见 [GitHub Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)。1.0.0 之前的条目保留自上游 FLYX 历史。
+
+## 1.0.0
+
+2027-01-02
+
+- **FLYX-BBLB 首个版本**：项目全量更名为 FLYX-BBLB，仓库、GHCR 镜像、容器、服务、安装目录和环境变量前缀切换为 `BBLB-Byte` / `flyx-bblb-*` / `FLYX_BBLB_*`。
+- **自动化发布**：GitHub Actions 构建 AMD64 / ARM64 Agent 二进制与后端、前端、Agent 多架构 Docker 镜像，并将安装脚本、Compose 配置和校验文件上传到 GitHub Release。
+- **升级**：使用超额自动暂停功能需 Agent 1.0.0 或以上；全新安装直接使用 1.0.0。
 
 ## 3.12.3
 

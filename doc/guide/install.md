@@ -12,14 +12,14 @@
 使用以下命令即可快速安装面板：
 
 ```bash
-curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
+curl -L https://github.com/BBLB-Byte/FLYX-BBLB/releases/latest/download/panel_install.sh -o panel_install.sh && chmod +x panel_install.sh && ./panel_install.sh
 ```
 
 **安装过程中会提示输入以下信息：**
 - **前端端口**: 默认为 `6366`
 - **后端端口**: 默认为 `6365`
 
-端口已被占用（例如同一台服务器上装了 flux-panel 或 FLVX）时，脚本会建议下一个空闲端口。面板文件默认放在 `/opt/flyx-panel`，可用 `PANEL_DEPLOY_DIR=/path ./panel_install.sh` 指定。和其他面板共存见 [和 flux-panel / FLVX 装在同一台服务器](./upgrade.md#和-flux-panel-flvx-装在同一台服务器)。
+端口已被占用（例如同一台服务器上装了 flux-panel 或 FLVX）时，脚本会建议下一个空闲端口。面板文件默认放在 `/opt/flyx-bblb-panel`，可用 `PANEL_DEPLOY_DIR=/path ./panel_install.sh` 指定。和其他面板共存见 [和 flux-panel / FLVX 装在同一台服务器](./upgrade.md#和-flux-panel-flvx-装在同一台服务器)。
 
 脚本会自动检测系统是否支持 IPv6，并自动配置 Docker 的 IPv6 支持。
 
@@ -59,7 +59,7 @@ curl -L https://github.com/A-1024/flyx/releases/latest/download/panel_install.sh
 
 - **自动申请证书（Let's Encrypt）**：输入已解析到本机的域名（及可选邮箱），脚本会自动生成 `Caddyfile` 与 `docker-compose.override.yml`，以 Docker 容器方式运行 Caddy 并自动续期，支持 WebSocket 与 SSE 诊断流。
 - **使用自定义证书**：支持填写自有 `.pem`/`.crt` 与 `.key` 路径以及自定义监听端口（例如 `8443` 或 `127.0.0.1:8443`，便于与 443 TCP SNI 复用共存）。
-- **Passkey 联动**：开启 HTTPS 后会自动提示写入 `FLYX_WEBAUTHN_ORIGIN` 并重启后端，使 Passkey 登录开箱即用。
+- **Passkey 联动**：开启 HTTPS 后会自动提示写入 `FLYX_BBLB_WEBAUTHN_ORIGIN` 并重启后端，使 Passkey 登录开箱即用。
 - **平滑升级与回滚**：配置保存在 `docker-compose.override.yml` 中，面板脚本更新与后台自更新均会自动保留；不需要时可在菜单中选择「关闭并回滚 HTTPS」恢复纯 HTTP 访问。
 
 ### 方式二：手动在宿主机安装 Caddy

@@ -111,19 +111,19 @@ func (h *Handler) buildGithubDownloadURL(version, filename string) string {
 找到第 152-159 行：
 ```go
 	downloadURL := fmt.Sprintf(
-		githubProxy+"/%s/%s/releases/download/%s/gost-{ARCH}",
+		githubProxy+"/%s/%s/releases/download/%s/flyx-bblb-agent-{ARCH}",
 		githubHTMLBase, githubRepo, version,
 	)
 	checksumURL := fmt.Sprintf(
-		githubProxy+"/%s/%s/releases/download/%s/gost-{ARCH}.sha256",
+		githubProxy+"/%s/%s/releases/download/%s/flyx-bblb-agent-{ARCH}.sha256",
 		githubHTMLBase, githubRepo, version,
 	)
 ```
 
 替换为：
 ```go
-	downloadURL := h.buildGithubDownloadURL(version, "gost-{ARCH}")
-	checksumURL := h.buildGithubDownloadURL(version, "gost-{ARCH}.sha256")
+	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
+	checksumURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}.sha256")
 ```
 
 - [x] **Step 3: 修改 nodeBatchUpgrade 函数使用动态配置**
@@ -131,19 +131,19 @@ func (h *Handler) buildGithubDownloadURL(version, filename string) string {
 找到第 216-223 行：
 ```go
 	downloadURL := fmt.Sprintf(
-		githubProxy+"/%s/%s/releases/download/%s/gost-{ARCH}",
+		githubProxy+"/%s/%s/releases/download/%s/flyx-bblb-agent-{ARCH}",
 		githubHTMLBase, githubRepo, version,
 	)
 	checksumURL := fmt.Sprintf(
-		githubProxy+"/%s/%s/releases/download/%s/gost-{ARCH}.sha256",
+		githubProxy+"/%s/%s/releases/download/%s/flyx-bblb-agent-{ARCH}.sha256",
 		githubHTMLBase, githubRepo, version,
 	)
 ```
 
 替换为：
 ```go
-	downloadURL := h.buildGithubDownloadURL(version, "gost-{ARCH}")
-	checksumURL := h.buildGithubDownloadURL(version, "gost-{ARCH}.sha256")
+	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
+	checksumURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}.sha256")
 ```
 
 - [x] **Step 4: 验证编译**

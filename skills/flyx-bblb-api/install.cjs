@@ -16,14 +16,14 @@ function isSkillPackage(source) {
   if (!source) return false;
   try {
     const { name } = JSON.parse(fs.readFileSync(path.join(source, "package.json")));
-    return name === "@flyx/skill-api" || name === "@flvx/skill-api";
+    return name === "@flyx-bblb/skill-api" || name === "@flvx/skill-api";
   } catch {
     return false;
   }
 }
 
 function install(action, directory, source = __dirname) {
-  const target = path.join(directory, "flyx-api");
+  const target = path.join(directory, "flyx-bblb-api");
   const current = linkTarget(target);
   if (action === "unlink") {
     if (current === source) fs.unlinkSync(target);

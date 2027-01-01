@@ -1,13 +1,13 @@
 /**
  * Default Theme
  * =============
- * This is the built-in "stock" FLYX theme.  It doesn't override any
+ * This is the built-in "stock" FLYX-BBLB theme.  It doesn't override any
  * components — it only declares the CSS tokens that match the colours
  * already defined in `globals.css`.  This serves as the **reference
  * implementation** that theme authors can copy and modify.
  *
  * When this theme is active, the frontend looks identical to an
- * unmodified FLYX install.
+ * unmodified FLYX-BBLB install.
  */
 
 import type { ThemePackage } from "../types";
@@ -15,9 +15,9 @@ import type { ThemePackage } from "../types";
 const defaultTheme: ThemePackage = {
   id: "default",
   name: "默认主题",
-  author: "FLYX Team",
+  author: "FLYX-BBLB Team",
   version: "1.0.0",
-  description: "FLYX 内置默认极简黑白主题",
+  description: "FLYX-BBLB 内置默认极简黑白主题",
 
   tokens: {
     light: {

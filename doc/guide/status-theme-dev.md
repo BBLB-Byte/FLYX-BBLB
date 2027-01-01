@@ -1,6 +1,6 @@
 # 状态页主题开发
 
-状态页主题是一个独立的单页应用（任意框架），由面板在 `/status/` 下提供，数据来自面板的公开状态接口。机制参考了 [monitor](https://github.com/monitor-probe/monitor) 的公开页主题，但接口是 FLYX 自己的，monitor 的主题需要适配后才能使用。
+状态页主题是一个独立的单页应用（任意框架），由面板在 `/status/` 下提供，数据来自面板的公开状态接口。机制参考了 [monitor](https://github.com/monitor-probe/monitor) 的公开页主题，但接口是 FLYX-BBLB 自己的，monitor 的主题需要适配后才能使用。
 
 内置主题的源码在仓库的 `vite-frontend/src/status-theme/`，可以作为参考。
 
@@ -30,7 +30,7 @@ tar czf theme.tar.gz theme.json preview.png dist
   "version": "1.0.0",
   "author": "kure29",
   "url": "https://github.com/kure29/Flyx-Theme-LuminaPlus",
-  "flyxApi": 1
+  "flyxBblbApi": 1
 }
 ```
 
@@ -40,7 +40,7 @@ tar czf theme.tar.gz theme.json preview.png dist
 | `short` | 目录名，只能用小写字母、数字、`-`、`_`，最长 32 个字符；不能是 `default`。同一 `short` 再次安装会替换旧版本 |
 | `version` | 版本号。「检查更新」把它和仓库最新 release 的 tag（去掉开头的 `v`）比较，相同则不更新 |
 | `url` | 源码仓库，`https://github.com/作者/仓库` 形式时后台才显示「检查更新」 |
-| `flyxApi` | 主题使用的公开接口版本，必填，当前为 `1`。比面板支持的版本新时面板拒绝安装 |
+| `flyxBblbApi` | 主题使用的公开接口版本，必填，当前为 `1`。比面板支持的版本新时面板拒绝安装 |
 | `config` | 可选：主题设置表单，见下文 [主题设置](#主题设置)，格式与 monitor 主题的 `config` 相同 |
 
 ### 限制
@@ -103,7 +103,7 @@ export default defineConfig({
 
 缓存：`dist/assets/` 下的文件按带哈希的文件名处理，长期缓存；其他文件（包括 `index.html`）每次都会重新验证，所以切换或更新主题后刷新即可看到。
 
-## 公开接口（flyxApi 1）
+## 公开接口（flyxBblbApi 1）
 
 ### `GET /api/v1/public/status`
 

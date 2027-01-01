@@ -1613,8 +1613,8 @@ function Editor({
 
 const PAGE = "subscription";
 
-const VIEW_KEY = "flyx_sub_view";
-const COLLAPSED_KEY = "flyx_sub_collapsed";
+const VIEW_KEY = "flyx_bblb_sub_view";
+const COLLAPSED_KEY = "flyx_bblb_sub_collapsed";
 
 function readViewMode(): SubViewMode {
   try {

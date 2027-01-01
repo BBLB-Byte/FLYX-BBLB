@@ -2,11 +2,16 @@ package config
 
 import "os"
 
-// IdentityEnv keeps existing installations working while new configuration
-// uses FLYX names. An explicitly empty new value also overrides the old one.
-func IdentityEnv(name, legacy string) string {
+// IdentityEnv returns the new FLYX-BBLB setting and optionally falls back to
+// legacy aliases. An explicitly empty primary value overrides any fallback.
+func IdentityEnv(name string, legacy ...string) string {
 	if value, ok := os.LookupEnv(name); ok {
 		return value
 	}
-	return os.Getenv(legacy)
+	for _, key := range legacy {
+		if value, ok := os.LookupEnv(key); ok {
+			return value
+		}
+	}
+	return ""
 }

@@ -6,7 +6,7 @@ const path = require("node:path");
 const { install } = require("./install.cjs");
 
 function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "flyx-skill-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "flyx-bblb-skill-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return root;
 }
@@ -15,9 +15,9 @@ test("fresh installation, repeated linking and uninstall", (t) => {
   const root = fixture(t);
   install("link", root);
   install("link", root);
-  assert.equal(fs.realpathSync(path.join(root, "flyx-api")), __dirname);
+  assert.equal(fs.realpathSync(path.join(root, "flyx-bblb-api")), __dirname);
   install("unlink", root);
-  assert.equal(fs.existsSync(path.join(root, "flyx-api")), false);
+  assert.equal(fs.existsSync(path.join(root, "flyx-bblb-api")), false);
 });
 
 test("migrate a recognized old package without loading the skill twice", (t) => {
@@ -28,12 +28,12 @@ test("migrate a recognized old package without loading the skill twice", (t) => 
   fs.symlinkSync(old, path.join(root, "flvx-api"));
   install("link", root);
   assert.equal(fs.existsSync(path.join(root, "flvx-api")), false);
-  assert.equal(fs.realpathSync(path.join(root, "flyx-api")), __dirname);
+  assert.equal(fs.realpathSync(path.join(root, "flyx-bblb-api")), __dirname);
 });
 
 test("preserve directories and unrelated links", (t) => {
   const root = fixture(t);
-  const target = path.join(root, "flyx-api");
+  const target = path.join(root, "flyx-bblb-api");
   fs.mkdirSync(target);
   assert.throws(() => install("link", root), /Preserving/);
   install("unlink", root);

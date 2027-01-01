@@ -20,12 +20,12 @@ func TestBindIPScopedToDirectOutbounds(t *testing.T) {
 				if kt == TypeXray {
 					key = "sendThrough"
 				}
-				for _, suffix := range []string{"direct", "flyx-u7"} {
+				for _, suffix := range []string{"direct", "flyx-bblb-u7"} {
 					ob := outboundByTag(cfg, tc.prefix+suffix)
 					if ob[key] != tc.addr {
 						t.Fatalf("missing direct binding: %v", ob)
 					}
-					if suffix == "flyx-u7" {
+					if suffix == "flyx-bblb-u7" {
 						mark := ob["routing_mark"]
 						if kt == TypeXray {
 							mark = ob["streamSettings"].(map[string]interface{})["sockopt"].(map[string]interface{})["mark"]
@@ -36,7 +36,7 @@ func TestBindIPScopedToDirectOutbounds(t *testing.T) {
 					}
 				}
 			}
-			for _, tag := range []string{"direct", "flyx-u7", "via-1-s1", "via-1-s1-u7"} {
+			for _, tag := range []string{"direct", "flyx-bblb-u7", "via-1-s1", "via-1-s1-u7"} {
 				ob := outboundByTag(cfg, tag)
 				if ob == nil || ob["sendThrough"] != nil || ob["inet4_bind_address"] != nil || ob["inet6_bind_address"] != nil {
 					t.Fatalf("unexpected shared or proxy binding: %s %#v", tag, ob)

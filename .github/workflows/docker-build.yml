@@ -1,18 +1,18 @@
-name: Build and Push Images
+name: Build, Push and Release FLYX-BBLB
 
 env:
-  VERSION: "2.0.7-beta"  # 分支推送时使用的默认版本
+  VERSION: "1.0.0"  # 分支触发时的默认版本
   REGISTRY: ghcr.io
 
 on:
   push:
     tags:
-      - '[0-9]*'  # 匹配 2.0.8, 2.0.8-beta 等格式
+      - '[0-9]*'  # 匹配 1.0.0, 1.0.1-beta 等格式
   # 手动发版：在 Actions 页面填写版本号，release 时会在当前提交上创建同名 tag
   workflow_dispatch:
     inputs:
       version:
-        description: '版本号（如 3.0.0，不带 v）'
+        description: '版本号（如 1.0.0，不带 v）'
         required: true
         type: string
 
@@ -42,7 +42,7 @@ jobs:
             # Tag 或手动触发：使用 tag 名 / 填写的版本号，全量构建并发版
             VERSION="${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
             if [[ ! "$VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]; then
-              echo "::error::版本号必须以数字开头，例如 3.0.0"
+              echo "::error::版本号必须以数字开头，例如 1.0.0"
               exit 1
             fi
             echo "🏷️ Release version: $VERSION"
@@ -80,7 +80,7 @@ jobs:
           fi
 
   build-gost:
-    name: Build & Compress GOST Binary
+    name: Build & Compress FLYX-BBLB Agent Binary
     needs: check-version
     if: needs.check-version.outputs.should_build_gost == 'true'
     runs-on: ubuntu-latest
@@ -109,55 +109,55 @@ jobs:
           sudo mv upx-4.2.1-amd64_linux/upx /usr/local/bin/
           rm -rf upx-4.2.1-amd64_linux*
 
-      - name: Build GOST binary (AMD64)
+      - name: Build FLYX-BBLB agent binary (AMD64)
         working-directory: ./go-gost
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${{ needs.check-version.outputs.version }}" -o gost-amd64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${{ needs.check-version.outputs.version }}" -o flyx-bblb-agent-amd64
 
-      - name: Build GOST binary (ARM64)
+      - name: Build FLYX-BBLB agent binary (ARM64)
         working-directory: ./go-gost
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${{ needs.check-version.outputs.version }}" -o gost-arm64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X main.version=${{ needs.check-version.outputs.version }}" -o flyx-bblb-agent-arm64
 
       - name: Compress with UPX
         working-directory: ./go-gost
         run: |
-          upx --best --lzma gost-amd64
-          upx --best --lzma gost-arm64
+          upx --best --lzma flyx-bblb-agent-amd64
+          upx --best --lzma flyx-bblb-agent-arm64
 
       - name: Generate SHA256 checksums
         working-directory: ./go-gost
         run: |
-          sha256sum gost-amd64 > gost-amd64.sha256
-          sha256sum gost-arm64 > gost-arm64.sha256
+          sha256sum flyx-bblb-agent-amd64 > flyx-bblb-agent-amd64.sha256
+          sha256sum flyx-bblb-agent-arm64 > flyx-bblb-agent-arm64.sha256
 
-      - name: Upload GOST AMD64 artifact
+      - name: Upload FLYX-BBLB Agent AMD64 artifact
         uses: actions/upload-artifact@v6
         with:
-          name: gost-binary-amd64
-          path: ./go-gost/gost-amd64
+          name: flyx-bblb-agent-binary-amd64
+          path: ./go-gost/flyx-bblb-agent-amd64
           # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
-      - name: Upload GOST ARM64 artifact
+      - name: Upload FLYX-BBLB Agent ARM64 artifact
         uses: actions/upload-artifact@v6
         with:
-          name: gost-binary-arm64
-          path: ./go-gost/gost-arm64
+          name: flyx-bblb-agent-binary-arm64
+          path: ./go-gost/flyx-bblb-agent-arm64
           # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
-      - name: Upload GOST AMD64 checksum artifact
+      - name: Upload FLYX-BBLB Agent AMD64 checksum artifact
         uses: actions/upload-artifact@v6
         with:
-          name: gost-checksum-amd64
-          path: ./go-gost/gost-amd64.sha256
+          name: flyx-bblb-agent-checksum-amd64
+          path: ./go-gost/flyx-bblb-agent-amd64.sha256
           # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
-      - name: Upload GOST ARM64 checksum artifact
+      - name: Upload FLYX-BBLB Agent ARM64 checksum artifact
         uses: actions/upload-artifact@v6
         with:
-          name: gost-checksum-arm64
-          path: ./go-gost/gost-arm64.sha256
+          name: flyx-bblb-agent-checksum-arm64
+          path: ./go-gost/flyx-bblb-agent-arm64.sha256
           # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
@@ -176,10 +176,10 @@ jobs:
 
       # The image ships the same binaries as the release assets, so the
       # checksums the panel verifies upgrades against still match.
-      - name: Download GOST binaries
+      - name: Download FLYX-BBLB Agent binaries
         uses: actions/download-artifact@v7
         with:
-          pattern: gost-binary-*
+          pattern: flyx-bblb-agent-binary-*
           path: ./go-gost/docker
           merge-multiple: true
 
@@ -206,10 +206,8 @@ jobs:
             --build-arg VERSION=${VERSION} \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --push \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-agent:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/flux-agent:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-agent:${VERSION} \
-            -t ${{ env.REGISTRY }}/${OWNER}/flux-agent:${VERSION} \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-agent:latest \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-agent:${VERSION} \
             ./go-gost/docker
 
   build-vite:
@@ -249,10 +247,8 @@ jobs:
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
             --push \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-panel-frontend:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/vite-frontend:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-panel-frontend:${VERSION} \
-            -t ${{ env.REGISTRY }}/${OWNER}/vite-frontend:${VERSION} \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-frontend:latest \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-frontend:${VERSION} \
             ./vite-frontend
 
   build-go-backend:
@@ -303,10 +299,8 @@ jobs:
             --platform linux/amd64,linux/arm64 \
             --build-arg GITHUB_REPO=${{ github.repository }} \
             --push \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-panel-backend:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/flux-panel-backend:latest \
-            -t ${{ env.REGISTRY }}/${OWNER}/flyx-panel-backend:${VERSION} \
-            -t ${{ env.REGISTRY }}/${OWNER}/flux-panel-backend:${VERSION} \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-backend:latest \
+            -t ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-backend:${VERSION} \
             -f go-backend/Dockerfile \
             .
 
@@ -324,28 +318,28 @@ jobs:
           # previous release when the changelog has no entry).
           fetch-depth: 0
 
-      - name: Download GOST AMD64 binary
+      - name: Download FLYX-BBLB Agent AMD64 binary
         uses: actions/download-artifact@v7
         with:
-          name: gost-binary-amd64
+          name: flyx-bblb-agent-binary-amd64
           path: ./artifacts/amd64
 
-      - name: Download GOST ARM64 binary
+      - name: Download FLYX-BBLB Agent ARM64 binary
         uses: actions/download-artifact@v7
         with:
-          name: gost-binary-arm64
+          name: flyx-bblb-agent-binary-arm64
           path: ./artifacts/arm64
 
-      - name: Download GOST AMD64 checksum
+      - name: Download FLYX-BBLB Agent AMD64 checksum
         uses: actions/download-artifact@v7
         with:
-          name: gost-checksum-amd64
+          name: flyx-bblb-agent-checksum-amd64
           path: ./artifacts/
 
-      - name: Download GOST ARM64 checksum
+      - name: Download FLYX-BBLB Agent ARM64 checksum
         uses: actions/download-artifact@v7
         with:
-          name: gost-checksum-arm64
+          name: flyx-bblb-agent-checksum-arm64
           path: ./artifacts/
 
       - name: Prepare release files
@@ -356,18 +350,18 @@ jobs:
           REPO="${{ github.repository }}"
 
           # 移动二进制文件
-          mv ./artifacts/amd64/gost-amd64 ./artifacts/gost-amd64
-          mv ./artifacts/arm64/gost-arm64 ./artifacts/gost-arm64
+          mv ./artifacts/amd64/flyx-bblb-agent-amd64 ./artifacts/flyx-bblb-agent-amd64
+          mv ./artifacts/arm64/flyx-bblb-agent-arm64 ./artifacts/flyx-bblb-agent-arm64
 
           # 复制并修改 docker-compose 文件
           cp docker-compose-v4.yml ./artifacts/docker-compose-v4.yml
           cp docker-compose-v6.yml ./artifacts/docker-compose-v6.yml
 
           # 替换镜像地址为 GHCR
-          sed -i "s|image: .*flyx-panel-backend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-panel-backend:${VERSION}|g" ./artifacts/docker-compose-v4.yml
-          sed -i "s|image: .*flyx-panel-frontend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-panel-frontend:${VERSION}|g" ./artifacts/docker-compose-v4.yml
-          sed -i "s|image: .*flyx-panel-backend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-panel-backend:${VERSION}|g" ./artifacts/docker-compose-v6.yml
-          sed -i "s|image: .*flyx-panel-frontend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-panel-frontend:${VERSION}|g" ./artifacts/docker-compose-v6.yml
+          sed -i "s|image: .*flyx-bblb-panel-backend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-backend:${VERSION}|g" ./artifacts/docker-compose-v4.yml
+          sed -i "s|image: .*flyx-bblb-panel-frontend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-frontend:${VERSION}|g" ./artifacts/docker-compose-v4.yml
+          sed -i "s|image: .*flyx-bblb-panel-backend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-backend:${VERSION}|g" ./artifacts/docker-compose-v6.yml
+          sed -i "s|image: .*flyx-bblb-panel-frontend:[^[:space:]]*|image: ${{ env.REGISTRY }}/${OWNER}/flyx-bblb-panel-frontend:${VERSION}|g" ./artifacts/docker-compose-v6.yml
 
           # 复制并修改安装脚本
           cp install.sh ./artifacts/install.sh
@@ -378,8 +372,6 @@ jobs:
           # upstream name the checked-in scripts carry.
           sed -i -E "s|^REPO=\"[^\"]*\"|REPO=\"${REPO}\"|" ./artifacts/install.sh ./artifacts/panel_install.sh
           grep -q "^REPO=\"${REPO}\"" ./artifacts/install.sh && grep -q "^REPO=\"${REPO}\"" ./artifacts/panel_install.sh
-          sed -i "s|2.0.7-beta|${VERSION}|g" ./artifacts/install.sh
-          sed -i "s|2.0.7-beta|${VERSION}|g" ./artifacts/panel_install.sh
 
           # 注入固定版本号，使从 Release 页下载的脚本只安装该版本
           sed -i "s|^PINNED_VERSION=\"\"|PINNED_VERSION=\"${VERSION}\"|" ./artifacts/install.sh
@@ -403,18 +395,18 @@ jobs:
           # 创建 release
           gh release create "${VERSION}" \
             --target "${{ github.sha }}" \
-            --title "Release ${VERSION}" \
+            --title "FLYX-BBLB ${VERSION}" \
             --notes-file release-notes.md \
             --repo ${{ github.repository }}
 
           # 上传所有文件到 release
-          echo "📤 上传 GOST 二进制文件..."
-          gh release upload "${VERSION}" ./artifacts/gost-amd64 --clobber
-          gh release upload "${VERSION}" ./artifacts/gost-arm64 --clobber
+          echo "📤 上传 FLYX-BBLB Agent 二进制文件..."
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-amd64 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-arm64 --clobber
 
-          echo "📤 上传 GOST 校验文件..."
-          gh release upload "${VERSION}" ./artifacts/gost-amd64.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/gost-arm64.sha256 --clobber
+          echo "📤 上传 FLYX-BBLB Agent 校验文件..."
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-amd64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-arm64.sha256 --clobber
 
           echo "📤 上传安装脚本..."
           gh release upload "${VERSION}" ./artifacts/install.sh --clobber
@@ -426,19 +418,8 @@ jobs:
 
           echo "✅ Release ${VERSION} 创建完成"
 
-      - name: Notify Telegram Channel
-        continue-on-error: true
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHANNEL_ID || '@flyx_notify' }}
-        run: |
-          python3 .github/scripts/notify-telegram.py \
-            "${{ needs.check-version.outputs.version }}" \
-            "${{ github.repository }}" \
-            --sha "${{ github.sha }}"
-
   update-release-gost:
-    name: Update GOST Binaries in Release
+    name: Update FLYX-BBLB Agent Binaries in Release
     needs: [check-version, build-gost]
     if: needs.check-version.outputs.is_tag == 'false' && needs.check-version.outputs.should_build == 'false' && needs.check-version.outputs.should_build_gost == 'true'
     runs-on: ubuntu-latest
@@ -447,48 +428,48 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Download GOST AMD64 binary
+      - name: Download FLYX-BBLB Agent AMD64 binary
         uses: actions/download-artifact@v7
         with:
-          name: gost-binary-amd64
+          name: flyx-bblb-agent-binary-amd64
           path: ./artifacts/amd64
 
-      - name: Download GOST ARM64 binary
+      - name: Download FLYX-BBLB Agent ARM64 binary
         uses: actions/download-artifact@v7
         with:
-          name: gost-binary-arm64
+          name: flyx-bblb-agent-binary-arm64
           path: ./artifacts/arm64
 
-      - name: Download GOST AMD64 checksum
+      - name: Download FLYX-BBLB Agent AMD64 checksum
         uses: actions/download-artifact@v7
         with:
-          name: gost-checksum-amd64
+          name: flyx-bblb-agent-checksum-amd64
           path: ./artifacts/
 
-      - name: Download GOST ARM64 checksum
+      - name: Download FLYX-BBLB Agent ARM64 checksum
         uses: actions/download-artifact@v7
         with:
-          name: gost-checksum-arm64
+          name: flyx-bblb-agent-checksum-arm64
           path: ./artifacts/
 
       - name: Rename binaries
         run: |
-          mv ./artifacts/amd64/gost-amd64 ./artifacts/gost-amd64
-          mv ./artifacts/arm64/gost-arm64 ./artifacts/gost-arm64
+          mv ./artifacts/amd64/flyx-bblb-agent-amd64 ./artifacts/flyx-bblb-agent-amd64
+          mv ./artifacts/arm64/flyx-bblb-agent-arm64 ./artifacts/flyx-bblb-agent-arm64
 
-      - name: Update GOST binaries in Release
+      - name: Update FLYX-BBLB Agent binaries in Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ needs.check-version.outputs.version }}"
 
-          echo "🔄 更新 Release ${VERSION} 中的 GOST 二进制文件..."
+          echo "🔄 更新 Release ${VERSION} 中的 FLYX-BBLB Agent 二进制文件..."
 
-          gh release upload "${VERSION}" ./artifacts/gost-amd64 --clobber
-          gh release upload "${VERSION}" ./artifacts/gost-arm64 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-amd64 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-arm64 --clobber
 
-          echo "📤 上传 GOST 校验文件..."
-          gh release upload "${VERSION}" ./artifacts/gost-amd64.sha256 --clobber
-          gh release upload "${VERSION}" ./artifacts/gost-arm64.sha256 --clobber
+          echo "📤 上传 FLYX-BBLB Agent 校验文件..."
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-amd64.sha256 --clobber
+          gh release upload "${VERSION}" ./artifacts/flyx-bblb-agent-arm64.sha256 --clobber
 
-          echo "✅ GOST 二进制文件更新完成"
+          echo "✅ FLYX-BBLB Agent 二进制文件更新完成"

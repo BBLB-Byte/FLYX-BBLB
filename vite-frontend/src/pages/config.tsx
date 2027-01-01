@@ -167,8 +167,8 @@ const CONFIG_ITEMS: ConfigItem[] = [
   },
   {
     key: "hide_footer_brand",
-    label: "隐藏底部 FLYX 版权",
-    description: "开启后页面底部不再显示 Powered by FLYX",
+    label: "隐藏底部 FLYX-BBLB 版权",
+    description: "开启后页面底部不再显示 Powered by FLYX-BBLB",
     type: "switch",
   },
   {

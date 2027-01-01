@@ -24,7 +24,7 @@ type failedForward struct {
 // githubRepo is where releases (node installer, agent binaries, panel
 // compose files) are fetched from. Release builds set it to the repository
 // that built them via -ldflags "-X go-backend/internal/http/handler.githubRepo=owner/repo".
-var githubRepo = "A-1024/flyx"
+var githubRepo = "BBLB-Byte/FLYX-BBLB"
 
 const (
 	githubAPIBase  = "https://api.github.com"
@@ -272,8 +272,8 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	downloadURL := h.buildGithubDownloadURL(version, "gost-{ARCH}")
-	checksumURL := h.buildGithubDownloadURL(version, "gost-{ARCH}.sha256")
+	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
+	checksumURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}.sha256")
 
 	result, err := h.wsServer.SendCommand(req.ID, "UpgradeAgent", map[string]interface{}{
 		"downloadUrl": downloadURL,
@@ -330,8 +330,8 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	downloadURL := h.buildGithubDownloadURL(version, "gost-{ARCH}")
-	checksumURL := h.buildGithubDownloadURL(version, "gost-{ARCH}.sha256")
+	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
+	checksumURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}.sha256")
 
 	type upgradeResult struct {
 		ID      int64  `json:"id"`

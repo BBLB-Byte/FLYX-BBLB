@@ -11,9 +11,9 @@ Complete, runnable examples for various languages.
 set -e
 
 # Configuration
-BASE_URL="${FLYX_BASE_URL:?FLYX_BASE_URL not set}"
-USERNAME="${FLYX_USERNAME:?FLYX_USERNAME not set}"
-PASSWORD="${FLYX_PASSWORD:?FLYX_PASSWORD not set}"
+BASE_URL="${FLYX_BBLB_BASE_URL:?FLYX_BBLB_BASE_URL not set}"
+USERNAME="${FLYX_BBLB_USERNAME:?FLYX_BBLB_USERNAME not set}"
+PASSWORD="${FLYX_BBLB_PASSWORD:?FLYX_BBLB_PASSWORD not set}"
 
 # Login and get token
 echo "Logging in..."
@@ -53,8 +53,8 @@ api_call "/api/v1/forward/list" '{}' | jq '.data.list[] | {name, tunnel: .tunnel
 
 ```bash
 #!/bin/bash
-BASE_URL="${FLYX_BASE_URL}"
-TOKEN="${FLYX_TOKEN}"  # Pre-obtained token
+BASE_URL="${FLYX_BBLB_BASE_URL}"
+TOKEN="${FLYX_BBLB_TOKEN}"  # Pre-obtained token
 
 create_forward() {
   local name="$1"
@@ -84,21 +84,21 @@ create_forward "$@"
 
 ```python
 #!/usr/bin/env python3
-"""FLYX API Client"""
+"""FLYX-BBLB API Client"""
 
 import os
 import requests
 from typing import Optional, Any, Dict, List
 
 class FlvxError(Exception):
-    """FLYX API Error"""
+    """FLYX-BBLB API Error"""
     def __init__(self, code: int, message: str):
         self.code = code
         self.message = message
         super().__init__(message)
 
 class FlvxClient:
-    """FLYX API Client with auto-login"""
+    """FLYX-BBLB API Client with auto-login"""
     
     def __init__(
         self, 
@@ -106,12 +106,12 @@ class FlvxClient:
         username: Optional[str] = None,
         password: Optional[str] = None
     ):
-        self.base_url = base_url or os.environ.get("FLYX_BASE_URL")
-        self.username = username or os.environ.get("FLYX_USERNAME")
-        self.password = password or os.environ.get("FLYX_PASSWORD")
+        self.base_url = base_url or os.environ.get("FLYX_BBLB_BASE_URL")
+        self.username = username or os.environ.get("FLYX_BBLB_USERNAME")
+        self.password = password or os.environ.get("FLYX_BBLB_PASSWORD")
         
         if not all([self.base_url, self.username, self.password]):
-            raise ValueError("Missing credentials. Set FLYX_BASE_URL, FLYX_USERNAME, FLYX_PASSWORD")
+            raise ValueError("Missing credentials. Set FLYX_BBLB_BASE_URL, FLYX_BBLB_USERNAME, FLYX_BBLB_PASSWORD")
         
         self.token: Optional[str] = None
     
@@ -216,7 +216,7 @@ if __name__ == "__main__":
 ### Complete Client Class
 
 ```typescript
-// flyx-client.ts
+// flyx-bblb-client.ts
 interface APIResponse<T = unknown> {
   code: number;
   msg: string;
@@ -261,12 +261,12 @@ class FlvxClient {
     username?: string;
     password?: string;
   }) {
-    this.baseUrl = options?.baseUrl ?? process.env.FLYX_BASE_URL ?? "";
-    this.username = options?.username ?? process.env.FLYX_USERNAME ?? "";
-    this.password = options?.password ?? process.env.FLYX_PASSWORD ?? "";
+    this.baseUrl = options?.baseUrl ?? process.env.FLYX_BBLB_BASE_URL ?? "";
+    this.username = options?.username ?? process.env.FLYX_BBLB_USERNAME ?? "";
+    this.password = options?.password ?? process.env.FLYX_BBLB_PASSWORD ?? "";
 
     if (!this.baseUrl || !this.username || !this.password) {
-      throw new Error("Missing credentials. Set FLYX_BASE_URL, FLYX_USERNAME, FLYX_PASSWORD");
+      throw new Error("Missing credentials. Set FLYX_BBLB_BASE_URL, FLYX_BBLB_USERNAME, FLYX_BBLB_PASSWORD");
     }
   }
 
@@ -389,8 +389,8 @@ main().catch(console.error);
 ### Complete Client Package
 
 ```go
-// flyx/client.go
-package flyx
+// flyxbblb/client.go
+package flyxbblb
 
 import (
 	"bytes"
@@ -421,14 +421,14 @@ type FlvxError struct {
 }
 
 func (e *FlvxError) Error() string {
-	return fmt.Sprintf("FLYX error %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("FLYX-BBLB error %d: %s", e.Code, e.Message)
 }
 
 func NewClient() *Client {
 	return &Client{
-		BaseURL:  os.Getenv("FLYX_BASE_URL"),
-		Username: os.Getenv("FLYX_USERNAME"),
-		Password: os.Getenv("FLYX_PASSWORD"),
+		BaseURL:  os.Getenv("FLYX_BBLB_BASE_URL"),
+		Username: os.Getenv("FLYX_BBLB_USERNAME"),
+		Password: os.Getenv("FLYX_BBLB_PASSWORD"),
 	}
 }
 

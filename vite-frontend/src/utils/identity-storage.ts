@@ -1,31 +1,38 @@
-// Keep existing preferences and let a previous frontend build read changes
-// made during the transition. Callers retain their existing storage error handling.
-const legacyKey = (key: string) => key.replace(/^flyx([:_])/, "flvx$1");
+// Keep existing browser preferences while FLYX-BBLB uses its new keys.
+function legacyKeys(key: string): string[] {
+  if (key.startsWith("flyx-bblb:")) {
+    const suffix = key.slice("flyx-bblb".length);
+    return [`flyx${suffix}`, `flvx${suffix}`];
+  }
+  if (key.startsWith("flyx_bblb_")) {
+    const suffix = key.slice("flyx_bblb_".length);
+    return [`flyx_${suffix}`, `flvx_${suffix}`];
+  }
+  return [];
+}
 
 export function getStoredValue(storage: Storage, key: string): string | null {
   const value = storage.getItem(key);
+  if (value !== null) return value;
 
-  if (value !== null || legacyKey(key) === key) return value;
-
-  const legacy = storage.getItem(legacyKey(key));
-
-  if (legacy !== null) {
+  for (const legacy of legacyKeys(key)) {
+    const saved = storage.getItem(legacy);
+    if (saved === null) continue;
     try {
-      storage.setItem(key, legacy);
+      storage.setItem(key, saved);
     } catch {
       // Reading a saved preference must work even when storage is full.
     }
+    return saved;
   }
-
-  return legacy;
+  return null;
 }
 
 export function setStoredValue(storage: Storage, key: string, value: string) {
   storage.setItem(key, value);
-  if (legacyKey(key) !== key) storage.setItem(legacyKey(key), value);
 }
 
 export function removeStoredValue(storage: Storage, key: string) {
   storage.removeItem(key);
-  if (legacyKey(key) !== key) storage.removeItem(legacyKey(key));
+  for (const legacy of legacyKeys(key)) storage.removeItem(legacy);
 }

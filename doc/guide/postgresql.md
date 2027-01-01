@@ -1,6 +1,6 @@
 # PostgreSQL 数据库指南
 
-FLYX 默认使用 SQLite 作为数据库，同时也内置了对 PostgreSQL 的完整支持。本文档介绍如何使用 PostgreSQL 部署面板、从 SQLite 迁移以及日常维护。
+FLYX-BBLB 默认使用 SQLite 作为数据库，同时也内置了对 PostgreSQL 的完整支持。本文档介绍如何使用 PostgreSQL 部署面板、从 SQLite 迁移以及日常维护。
 
 ## 一、SQLite 与 PostgreSQL 对比
 
@@ -78,7 +78,7 @@ docker compose up -d
 docker ps
 
 # 查看后端日志，确认连接 PostgreSQL 成功
-docker logs flux-panel-backend
+docker logs flyx-bblb-panel-backend
 
 # 查看 PostgreSQL 容器状态
 docker logs flux-panel-postgres
@@ -115,7 +115,7 @@ docker logs flux-panel-postgres
 docker compose down
 
 # 备份 SQLite 数据文件到当前目录
-docker run --rm -v sqlite_data:/data -v "$(pwd)":/backup alpine sh -c "cp /data/gost.db /backup/gost.db.bak"
+docker run --rm -v flyx-bblb-sqlite-data:/data -v "$(pwd)":/backup alpine sh -c "cp /data/gost.db /backup/gost.db.bak"
 ```
 
 ### 2. 配置 PostgreSQL 环境变量
@@ -141,8 +141,8 @@ docker inspect --format='{{.State.Health.Status}}' flux-panel-postgres
 ```bash
 source .env
 docker run --rm \
-  --network gost-network \
-  -v sqlite_data:/sqlite \
+  --network flyx-bblb-network \
+  -v flyx-bblb-sqlite-data:/sqlite \
   dimitri/pgloader:latest \
   pgloader /sqlite/gost.db "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
 ```
@@ -250,7 +250,7 @@ echo "0 3 * * * /opt/flvx/backup.sh" | crontab -
 
 **A**: 
 1. 确认 PostgreSQL 容器已完全就绪（状态为 `healthy`）。
-2. 确认 `--network gost-network` 参数正确，使 pgloader 容器与 PostgreSQL 在同一网络中。
+2. 确认 `--network flyx-bblb-network` 参数正确，使 pgloader 容器与 PostgreSQL 在同一网络中。
 3. 如果数据库已有表结构，pgloader 可能会报冲突。可以先清空目标数据库后重试。
 
 ### Q: 如何查看当前使用的数据库类型？
@@ -258,7 +258,7 @@ echo "0 3 * * * /opt/flvx/backup.sh" | crontab -
 **A**: 查看后端容器的 `DB_TYPE` 环境变量：
 
 ```bash
-docker exec flux-panel-backend printenv DB_TYPE
+docker exec flyx-bblb-panel-backend printenv DB_TYPE
 ```
 
 ### Q: 可以同时使用 SQLite 和 PostgreSQL 吗？
@@ -267,8 +267,8 @@ docker exec flux-panel-backend printenv DB_TYPE
 
 ### Q: PostgreSQL 数据存储在哪里？
 
-**A**: 在 Docker Compose 部署中，PostgreSQL 数据存储在名为 `postgres_data` 的 Docker Volume 中。可以通过以下命令查看：
+**A**: 在 Docker Compose 部署中，PostgreSQL 数据存储在名为 `flyx-bblb-postgres-data` 的 Docker Volume 中。可以通过以下命令查看：
 
 ```bash
-docker volume inspect postgres_data
+docker volume inspect flyx-bblb-postgres-data
 ```

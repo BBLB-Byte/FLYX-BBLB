@@ -1,26 +1,26 @@
 ---
-name: flyx-api
-description: Operate FLYX traffic forwarding management system via REST API. Supports user/node/tunnel/forward management, federation clustering, and traffic monitoring. Use when user wants to manage FLYX panel programmatically or via natural language.
+name: flyx-bblb-api
+description: Operate FLYX-BBLB traffic forwarding management system via REST API. Supports user/node/tunnel/forward management, federation clustering, and traffic monitoring. Use when user wants to manage FLYX-BBLB panel programmatically or via natural language.
 metadata:
   author: FLVX Team
   version: "2.1.5"
   requires_env:
-    - FLYX_BASE_URL
-    - FLYX_USERNAME
-    - FLYX_PASSWORD
+    - FLYX_BBLB_BASE_URL
+    - FLYX_BBLB_USERNAME
+    - FLYX_BBLB_PASSWORD
 ---
 
-# FLYX API Operations
+# FLYX-BBLB API Operations
 
-For existing installations, read `FLYX_BASE_URL`, `FLYX_USERNAME` and `FLYX_PASSWORD` first; when a variable is unset, accept its corresponding `FLVX_` legacy alias. An explicitly supplied new value takes precedence.
+For existing installations, read `FLYX_BBLB_BASE_URL`, `FLYX_BBLB_USERNAME` and `FLYX_BBLB_PASSWORD` first; when a variable is unset, accept its corresponding `FLVX_` legacy alias. An explicitly supplied new value takes precedence.
 
-Operate FLYX panel through REST API. All endpoints use POST method and return JSON with `{code, msg, data, ts}` envelope.
+Operate FLYX-BBLB panel through REST API. All endpoints use POST method and return JSON with `{code, msg, data, ts}` envelope.
 
 ## Supported AI Tools
 
 | Tool | Installation | Notes |
 |------|--------------|-------|
-| **OpenCode** | `npm i -g @flyx/skill-api` or `ln -s . ~/.agents/skills/flyx-api` | Auto-loads from `~/.agents/skills/` |
+| **OpenCode** | `npm i -g @flyx-bblb/skill-api` or `ln -s . ~/.agents/skills/flyx-bblb-api` | Auto-loads from `~/.agents/skills/` |
 | **OpenClaw** | Same as OpenCode | Compatible skill format |
 | **Claude Code** | Copy SKILL.md to CLAUDE.md or `~/.claude/CLAUDE.md` | Uses context file instead of skills |
 
@@ -29,20 +29,20 @@ Operate FLYX panel through REST API. All endpoints use POST method and return JS
 Set environment variables before starting:
 
 ```bash
-export FLYX_BASE_URL="https://your-panel.example.com"
-export FLYX_USERNAME="admin"
-export FLYX_PASSWORD="your-password"
+export FLYX_BBLB_BASE_URL="https://your-panel.example.com"
+export FLYX_BBLB_USERNAME="admin"
+export FLYX_BBLB_PASSWORD="your-password"
 ```
 
-**Security tip:** Add to `~/.flyx/.env` and source on demand:
+**Security tip:** Add to `~/.flyx-bblb/.env` and source on demand:
 ```bash
-mkdir -p ~/.flyx && cat > ~/.flyx/.env << 'EOF'
-export FLYX_BASE_URL="https://panel.example.com"
-export FLYX_USERNAME="admin"
-export FLYX_PASSWORD="your-password"
+mkdir -p ~/.flyx-bblb && cat > ~/.flyx-bblb/.env << 'EOF'
+export FLYX_BBLB_BASE_URL="https://panel.example.com"
+export FLYX_BBLB_USERNAME="admin"
+export FLYX_BBLB_PASSWORD="your-password"
 EOF
-chmod 600 ~/.flyx/.env
-source ~/.flyx/.env
+chmod 600 ~/.flyx-bblb/.env
+source ~/.flyx-bblb/.env
 ```
 
 ## Authentication Flow
@@ -60,7 +60,7 @@ Before ANY API call:
 1. Check if TOKEN is cached in current session
    ├─ Yes → Use cached token, proceed
    └─ No → 
-       1. Read FLYX_USERNAME and FLYX_PASSWORD from environment
+       1. Read FLYX_BBLB_USERNAME and FLYX_BBLB_PASSWORD from environment
        2. POST /api/v1/user/login with credentials
        3. Cache response.data.token in session memory
        4. Proceed with original request
@@ -69,9 +69,9 @@ Before ANY API call:
 ### Login Request
 
 ```bash
-curl -X POST "${FLYX_BASE_URL}/api/v1/user/login" \
+curl -X POST "${FLYX_BBLB_BASE_URL}/api/v1/user/login" \
   -H "Content-Type: application/json" \
-  -d "{\"username\":\"${FLYX_USERNAME}\",\"password\":\"${FLYX_PASSWORD}\"}"
+  -d "{\"username\":\"${FLYX_BBLB_USERNAME}\",\"password\":\"${FLYX_BBLB_PASSWORD}\"}"
 ```
 
 **Response:**
@@ -129,9 +129,9 @@ User request → Check env vars → Auto-login if needed → Call API → Return
 
 ```bash
 #!/bin/bash
-BASE_URL="${FLYX_BASE_URL}"
-USERNAME="${FLYX_USERNAME}"
-PASSWORD="${FLYX_PASSWORD}"
+BASE_URL="${FLYX_BBLB_BASE_URL}"
+USERNAME="${FLYX_BBLB_USERNAME}"
+PASSWORD="${FLYX_BBLB_PASSWORD}"
 
 # Login and get token
 TOKEN=$(curl -s -X POST "${BASE_URL}/api/v1/user/login" \
@@ -156,9 +156,9 @@ curl -s -X POST "${BASE_URL}/api/v1/node/list" \
 import os
 import requests
 
-BASE_URL = os.environ.get("FLYX_BASE_URL")
-USERNAME = os.environ.get("FLYX_USERNAME")
-PASSWORD = os.environ.get("FLYX_PASSWORD")
+BASE_URL = os.environ.get("FLYX_BBLB_BASE_URL")
+USERNAME = os.environ.get("FLYX_BBLB_USERNAME")
+PASSWORD = os.environ.get("FLYX_BBLB_PASSWORD")
 
 # Login
 resp = requests.post(f"{BASE_URL}/api/v1/user/login", 
@@ -182,9 +182,9 @@ print(resp.json())
 ### Node.js (fetch)
 
 ```javascript
-const BASE_URL = process.env.FLYX_BASE_URL;
-const USERNAME = process.env.FLYX_USERNAME;
-const PASSWORD = process.env.FLYX_PASSWORD;
+const BASE_URL = process.env.FLYX_BBLB_BASE_URL;
+const USERNAME = process.env.FLYX_BBLB_USERNAME;
+const PASSWORD = process.env.FLYX_BBLB_PASSWORD;
 
 // Login
 const loginRes = await fetch(`${BASE_URL}/api/v1/user/login`, {
@@ -231,7 +231,7 @@ console.log(await res.json());
 
 ## Permission Model
 
-FLYX is single-user: the panel has one account, the admin (`role_id` 0), and every endpoint is the admin's. Tokens of any other account are refused with code 401.
+FLYX-BBLB is single-user: the panel has one account, the admin (`role_id` 0), and every endpoint is the admin's. Tokens of any other account are refused with code 401.
 
 ## Module Reference
 

@@ -286,7 +286,7 @@ export function NodeFormModal({
               {form.forwardMode === "agent" && (
                 <SwitchTile
                   help={t(
-                    "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 3.12.3 及以上，用量上报有延迟。",
+                    "按上方计费方式统计。达到额度后暂停本机转发和节点服务，重置或用量低于额度后恢复。需 Agent 1.0.0 及以上，用量上报有延迟。",
                   )}
                   isSelected={form.trafficGuard}
                   label={t("超额自动暂停")}

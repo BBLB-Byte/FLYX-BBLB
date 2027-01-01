@@ -151,7 +151,7 @@ interface LoginCache {
   github: GithubInfo | null;
 }
 
-const loginCacheKey = () => `flyx_login_rows_${getSessionName() || ""}`;
+const loginCacheKey = () => `flyx_bblb_login_rows_${getSessionName() || ""}`;
 
 function readLoginCache(): LoginCache {
   try {

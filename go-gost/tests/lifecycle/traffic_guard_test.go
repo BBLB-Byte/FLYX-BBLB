@@ -24,7 +24,7 @@ func TestTrafficGuardSurvivesAgentRestart(t *testing.T) {
 		t.Skip("runs the agent binary")
 	}
 	dir := t.TempDir()
-	binary := filepath.Join(dir, "flyx-agent")
+	binary := filepath.Join(dir, "flyx-bblb-agent")
 	if out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, out)
 	}

@@ -1,4 +1,4 @@
-# FLYX 优化方案：流量统计、UI 细节与面板一键部署 HTTPS
+# FLYX-BBLB 优化方案：流量统计、UI 细节与面板一键部署 HTTPS
 
 基于用户反馈，结合当前代码库现状，按三个方向整理出可直接落地的实施方案与优先级建议。
 
@@ -78,15 +78,15 @@
 
 ```mermaid
 flowchart LR
-  Client["浏览器 / 节点 Agent (HTTPS / WSS)"] -->|":80 / :443"| Caddy["flyx-panel-caddy\n(docker-compose.override.yml)"]
-  Caddy -->|"gost-network\nhttp://frontend:80"| Frontend["flyx-panel-frontend\n(nginx)"]
-  Frontend -->|"API / SSE / WS"| Backend["flyx-panel-backend\n(:6365)"]
+  Client["浏览器 / 节点 Agent (HTTPS / WSS)"] -->|":80 / :443"| Caddy["flyx-bblb-panel-caddy\n(docker-compose.override.yml)"]
+  Caddy -->|"gost-network\nhttp://frontend:80"| Frontend["flyx-bblb-panel-frontend\n(nginx)"]
+  Frontend -->|"API / SSE / WS"| Backend["flyx-bblb-panel-backend\n(:6365)"]
 ```
 
 #### 为什么采用 `docker-compose.override.yml` + Docker Caddy？
 1. **天然兼容脚本更新与面板内自更新**：[`update_panel`](../panel_install.sh#L939-L999) 和 [`system_upgrade.go`](../go-backend/internal/http/handler/system_upgrade.go#L238-L307) 都会下载覆盖 `docker-compose.yml` 并执行无 `-f` 的 `docker compose up -d --force-recreate --remove-orphans backend frontend`。Compose 会自动合并 `docker-compose.override.yml`，因此 `caddy` 容器与证书卷不会被覆盖或误删。
 2. **零宿主机包管理依赖**：只依赖已安装的 Docker，跨 Debian / Ubuntu / CentOS / Rocky / Alpine 行为完全一致。
-3. **完整支持 FLYX 全链路**：Caddy 原生支持自动 ACME 续期、HTTP→HTTPS 跳转、WebSocket (`/system-info`)、SSE 诊断流 (`flush_interval -1`) 以及 33MB 状态页主题上传。
+3. **完整支持 FLYX-BBLB 全链路**：Caddy 原生支持自动 ACME 续期、HTTP→HTTPS 跳转、WebSocket (`/system-info`)、SSE 诊断流 (`flush_interval -1`) 以及 33MB 状态页主题上传。
 
 ### 交互流程设计
 
@@ -98,10 +98,10 @@ flowchart LR
    - **使用自定义证书**（适配 Cloudflare Origin Cert / 内网 / 与 443 SNI 复用共存的非标端口）：输入域名、HTTPS 端口（默认 443）、可选 HTTP 端口、证书与私钥路径（校验文件可读），只读挂载至 `/etc/caddy/certs/`；
    - **查看 HTTPS 状态 / 证书日志**：输出当前域名、模式与 `docker logs --tail 30`；
    - **关闭并回滚 HTTPS**：停止并移除 `caddy` 容器，删除 `docker-compose.override.yml` 与 `Caddyfile`，恢复纯 HTTP 访问。
-3. **Passkey 联动**：开启 HTTPS 后自动提示写入 `FLYX_WEBAUTHN_ORIGIN=https://<domain>`（非 443 带端口）到 `.env` 并重建 `backend`，让 Passkey 登录开箱即用。
+3. **Passkey 联动**：开启 HTTPS 后自动提示写入 `FLYX_BBLB_WEBAUTHN_ORIGIN=https://<domain>`（非 443 带端口）到 `.env` 并重建 `backend`，让 Passkey 登录开箱即用。
 
 ### 配套细节与防坑点
-- **多面板实例隔离**：在 `.env` 中遵循现有命名规范写入 `PANEL_CADDY_CONTAINER`、`FLYX_CADDY_DATA_VOLUME`、`FLYX_CADDY_CONFIG_VOLUME`。
+- **多面板实例隔离**：在 `.env` 中遵循现有命名规范写入 `PANEL_CADDY_CONTAINER`、`FLYX_BBLB_CADDY_DATA_VOLUME`、`FLYX_BBLB_CADDY_CONFIG_VOLUME`。
 - **更新备份与回滚**：`update_panel` 备份/回滚逻辑同步覆盖 `docker-compose.override.yml` 和 `Caddyfile`；重建网络后若存在 `docker-compose.override.yml` 则一并拉起 `caddy`；`uninstall_panel` 同步清理这两个文件。
 - **端口校验兼容性**：已在 PR #17 中放宽 [`validate_panel_update_environment`](../panel_install.sh#L491-L541) 对 `FRONTEND_PORT` / `BACKEND_PORT` 的校验，允许 `127.0.0.1:6366` / `[::1]:6366` 格式。
 - **透传真实协议头**：在 [nginx.conf](../vite-frontend/nginx.conf) 中通过 `map $http_x_forwarded_proto` 保留上游反代传入的 `https`，不再硬编码覆盖为 `$scheme`。
