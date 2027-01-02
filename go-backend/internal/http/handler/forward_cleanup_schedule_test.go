@@ -398,3 +398,55 @@ func TestForwardCleanupTaskAdminEndpoints(t *testing.T) {
 		t.Fatalf("expected non-admin rejection, got %s", deniedRes.Body.String())
 	}
 }
+
+func TestForwardCleanupTaskRetryAllEndpoint(t *testing.T) {
+	h, r, agent, _ := newForwardCleanupTestHandler(t)
+
+	taskA := seedGostCleanupTask(t, r, 61, "61_0_0_tcp")
+	taskB := seedGostCleanupTask(t, r, 62, "62_0_0_tcp")
+	future := time.Now().Add(time.Hour).UnixMilli()
+	if err := r.DB().Model(&model.ForwardCleanupTask{}).
+		Where("task_key IN ?", []string{taskA.TaskKey, taskB.TaskKey}).
+		Update("next_run_time", future).Error; err != nil {
+		t.Fatalf("backdate cleanup tasks: %v", err)
+	}
+
+	adminCtx := context.WithValue(context.Background(), middleware.ClaimsContextKey, auth.Claims{Sub: "1", RoleID: 0})
+	retryReq := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(adminCtx)
+	retryRes := httptest.NewRecorder()
+	h.forwardCleanupTaskRetry(retryRes, retryReq)
+
+	var retried struct {
+		Code int `json:"code"`
+		Data struct {
+			Reset int `json:"reset"`
+			Total int `json:"total"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(retryRes.Body.Bytes(), &retried); err != nil {
+		t.Fatalf("decode retry-all response %q: %v", retryRes.Body.String(), err)
+	}
+	if retried.Code != 0 || retried.Data.Reset != 2 || retried.Data.Total != 0 {
+		t.Fatalf("unexpected retry-all response: %s", retryRes.Body.String())
+	}
+	if got := len(agent.ofType("DeleteService")); got < 2 {
+		t.Fatalf("retry-all did not process both cleanup tasks, got %d DeleteService commands", got)
+	}
+
+	// The same no-key API call must succeed when there are no tasks.
+	emptyRes := httptest.NewRecorder()
+	h.forwardCleanupTaskRetry(emptyRes, httptest.NewRequest(http.MethodPost, "/", nil).WithContext(adminCtx))
+	var empty struct {
+		Code int `json:"code"`
+		Data struct {
+			Reset int `json:"reset"`
+			Total int `json:"total"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(emptyRes.Body.Bytes(), &empty); err != nil {
+		t.Fatalf("decode empty retry-all response %q: %v", emptyRes.Body.String(), err)
+	}
+	if empty.Code != 0 || empty.Data.Reset != 0 || empty.Data.Total != 0 {
+		t.Fatalf("unexpected empty retry-all response: %s", emptyRes.Body.String())
+	}
+}

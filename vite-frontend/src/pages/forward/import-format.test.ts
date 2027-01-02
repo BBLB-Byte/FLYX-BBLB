@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   convertNyItemToForwardInput,
   parseNyFormatData,
+  parsePipeImportLine,
 } from "./import-format.ts";
 
 test("parseNyFormatData parses concatenated ny JSON objects", () => {
@@ -236,4 +237,115 @@ test("parseNyFormatData rejects invalid IPv6 and port forms (N06)", () => {
 
     assert.ok(result[0].error, `expected ${dest} to be rejected`);
   }
+});
+
+test("parsePipeImportLine accepts optional port and strict documented fields", () => {
+  assert.deepEqual(parsePipeImportLine("a.example:80|rule"), {
+    remoteAddr: "a.example:80",
+    name: "rule",
+    inPort: null,
+  });
+  assert.deepEqual(parsePipeImportLine("a.example:80|rule|443"), {
+    remoteAddr: "a.example:80",
+    name: "rule",
+    inPort: 443,
+  });
+  assert.deepEqual(parsePipeImportLine("a.example:80|rule|"), {
+    remoteAddr: "a.example:80",
+    name: "rule",
+    inPort: null,
+  });
+  assert.deepEqual(
+    parsePipeImportLine("1.1.1.1:80,example.com:443|rule|65535"),
+    {
+      remoteAddr: "1.1.1.1:80,example.com:443",
+      name: "rule",
+      inPort: 65535,
+    },
+  );
+});
+
+test("parsePipeImportLine rejects partial ports and extra fields (B05)", () => {
+  const invalid: Array<[string, RegExp]> = [
+    ["a.example:80|n|443abc", /入口端口格式错误/],
+    ["a.example:80|n|80.9", /入口端口格式错误/],
+    ["a.example:80|n|0", /入口端口格式错误/],
+    ["a.example:80|n|65536", /入口端口格式错误/],
+    ["a.example:80|n|-1", /入口端口格式错误/],
+    ["a.example:80|n|443|extra", /字段过多/],
+    ["a.example:80|n|443|", /字段过多/],
+    ["a.example:80|n||", /字段过多/],
+    ["a.example:80|", /不能为空/],
+    ["|n|443", /不能为空/],
+    ["bad", /至少包含/],
+  ];
+
+  for (const [line, pattern] of invalid) {
+    const parsed = parsePipeImportLine(line);
+
+    assert.match(
+      parsed.error || "",
+      pattern,
+      `expected ${line} to be rejected`,
+    );
+  }
+});
+
+test("parsePipeImportLine rejects malformed targets with the shared validator", () => {
+  for (const line of [
+    "999.999.999.999:443|n|443",
+    "a.example:80,256.1.1.1:443|n|443",
+    "[2001:db8::1]443|n|443",
+  ]) {
+    const parsed = parsePipeImportLine(line);
+
+    assert.match(parsed.error || "", /目标地址格式错误/);
+  }
+});
+
+test("parseNyFormatData error range excludes the next object line (B06)", () => {
+  const valid = '{"name":"ok","dest":["example.com:443"]}';
+  const result = parseNyFormatData(`BAD\n\n${valid}`);
+
+  assert.equal(result.length, 2);
+  assert.equal(result[0].error, "无法解析的内容");
+  assert.equal(result[0].startLine, 1);
+  assert.equal(result[0].endLine, 1);
+  assert.equal(result[1].error, undefined);
+  assert.equal(result[1].startLine, 3);
+});
+
+test("parseNyFormatData reports multiline error ranges without trailing blank lines (B06)", () => {
+  const valid = '{"name":"ok","dest":["example.com:443"]}';
+  const result = parseNyFormatData(`first bad\nsecond bad\n\n${valid}`);
+
+  assert.equal(result.length, 2);
+  assert.equal(result[0].startLine, 1);
+  assert.equal(result[0].endLine, 2);
+  assert.equal(result[1].startLine, 4);
+});
+
+test("parseNyFormatData handles CRLF and same-line fragments (B06)", () => {
+  const valid = '{"name":"ok","dest":["example.com:443"]}';
+  const crlf = parseNyFormatData(`BAD\r\n\r\n${valid}`);
+
+  assert.equal(crlf.length, 2);
+  assert.equal(crlf[0].startLine, 1);
+  assert.equal(crlf[0].endLine, 1);
+  assert.equal(crlf[1].startLine, 3);
+
+  const sameLine = parseNyFormatData(`BAD ${valid}`);
+
+  assert.equal(sameLine.length, 2);
+  assert.equal(sameLine[0].endLine, 1);
+  assert.equal(sameLine[1].startLine, 1);
+  assert.equal(sameLine[1].error, undefined);
+});
+
+test("parseNyFormatData does not count trailing blank lines in final error (B06)", () => {
+  const result = parseNyFormatData("BAD\n\n\n");
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].startLine, 1);
+  assert.equal(result[0].endLine, 1);
 });

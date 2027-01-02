@@ -5,10 +5,10 @@ import toast from "react-hot-toast";
 
 import { createForward } from "@/api";
 import { copyWithToast } from "@/utils/clipboard";
-import { isValidForwardTargetAddressList } from "@/pages/forward/address";
 import {
   convertNyItemToForwardInput,
   parseNyFormatData,
+  parsePipeImportLine,
 } from "@/pages/forward/import-format";
 import {
   buildForwardImportResult,
@@ -214,72 +214,28 @@ export function useForwardImportExport(
           if (!line) continue;
 
           const lineNumber = lineIndex + 1;
-          const parts = line.split("|");
+          const parsedLine = parsePipeImportLine(line);
 
-          if (parts.length < 2) {
+          if (parsedLine.error) {
             appendResult(
               failedForwardImportResult(
                 lineNumber,
                 line,
-                "格式错误：需要至少包含目标地址和规则名称",
-                parts[1]?.trim() || undefined,
+                parsedLine.error,
+                parsedLine.name || undefined,
               ),
             );
             continue;
           }
 
-          const [remoteAddr, name, inPort] = parts;
-          const ruleName = name.trim();
-
-          if (!remoteAddr.trim() || !ruleName) {
-            appendResult(
-              failedForwardImportResult(
-                lineNumber,
-                line,
-                "目标地址和规则名称不能为空",
-                ruleName || undefined,
-              ),
-            );
-            continue;
-          }
-
-          if (!isValidForwardTargetAddressList(remoteAddr.trim())) {
-            appendResult(
-              failedForwardImportResult(
-                lineNumber,
-                line,
-                "目标地址格式错误，应为 地址:端口 格式，多个地址用逗号分隔",
-                ruleName,
-              ),
-            );
-            continue;
-          }
+          const ruleName = parsedLine.name;
 
           try {
-            let portNumber: number | null = null;
-
-            if (inPort && inPort.trim()) {
-              const port = parseInt(inPort.trim());
-
-              if (isNaN(port) || port < 1 || port > 65535) {
-                appendResult(
-                  failedForwardImportResult(
-                    lineNumber,
-                    line,
-                    "入口端口格式错误，应为1-65535之间的数字",
-                    ruleName,
-                  ),
-                );
-                continue;
-              }
-              portNumber = port;
-            }
-
             const response = await createForward({
               name: ruleName,
               tunnelId: selectedTunnelForImport,
-              inPort: portNumber,
-              remoteAddr: remoteAddr.trim(),
+              inPort: parsedLine.inPort,
+              remoteAddr: parsedLine.remoteAddr,
               strategy: "fifo",
             });
 

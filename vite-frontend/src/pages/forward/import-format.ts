@@ -1,9 +1,19 @@
-import { isValidForwardTargetAddress } from "./address.ts";
+import {
+  isValidForwardTargetAddress,
+  isValidForwardTargetAddressList,
+} from "./address.ts";
 
 export interface NyImportItem {
   dest: string[];
   listen_port: number | null;
   name: string;
+}
+
+export interface ParsedPipeImportLine {
+  remoteAddr: string;
+  name: string;
+  inPort: number | null;
+  error?: string;
 }
 
 export interface ParsedNyImportLine {
@@ -220,6 +230,70 @@ const countNewlines = (text: string): number => {
   return count;
 };
 
+const PIPE_PORT_PATTERN = /^\d+$/;
+
+/**
+ * Parses one FLYX-BBLB pipe-format line: `remoteAddr|name[|inPort]`.
+ * The port is optional (empty means auto assignment), but when present it
+ * must be a complete decimal integer in 1-65535. Extra `|` fields and partial
+ * numeric input such as `443abc` or `80.9` are rejected.
+ */
+export const parsePipeImportLine = (line: string): ParsedPipeImportLine => {
+  const parts = line.trim().split("|");
+  const remoteAddr = (parts[0] ?? "").trim();
+  const name = (parts[1] ?? "").trim();
+  const base = { remoteAddr, name, inPort: null };
+
+  if (parts.length < 2) {
+    return {
+      ...base,
+      error: "格式错误：需要至少包含目标地址和规则名称",
+    };
+  }
+
+  if (parts.length > 3) {
+    return {
+      ...base,
+      error: "格式错误：字段过多，应为 目标地址|规则名称|入口端口",
+    };
+  }
+
+  if (!remoteAddr || !name) {
+    return { ...base, error: "目标地址和规则名称不能为空" };
+  }
+
+  if (!isValidForwardTargetAddressList(remoteAddr)) {
+    return {
+      ...base,
+      error: "目标地址格式错误，应为 地址:端口 格式，多个地址用逗号分隔",
+    };
+  }
+
+  const portText = parts.length === 3 ? (parts[2] ?? "").trim() : "";
+
+  if (!portText) {
+    return base;
+  }
+
+  if (!PIPE_PORT_PATTERN.test(portText)) {
+    return {
+      ...base,
+      error: "入口端口格式错误，应为1-65535之间的数字",
+    };
+  }
+
+  const port = Number(portText);
+
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return {
+      ...base,
+      error: "入口端口格式错误，应为1-65535之间的数字",
+    };
+  }
+
+  return { ...base, inPort: port };
+};
+
 /**
  * Parses ny-style import input: one or more JSON objects, either concatenated
  * or separated by any amount of whitespace / newlines. Every non-whitespace
@@ -301,19 +375,22 @@ export const parseNyFormatData = (input: string): ParsedNyImportLine[] => {
     }
 
     const stopAt = nextObject >= 0 ? nextObject : total;
-    const text = input.slice(index, stopAt).trim();
-    const endLine = startLine + countNewlines(input.slice(index, stopAt));
+    const rawFragment = input.slice(index, stopAt);
+    const text = rawFragment.trim();
 
     if (text) {
       results.push({
         line: text,
         startLine,
-        endLine,
+        endLine: startLine + countNewlines(text),
         error: "无法解析的内容",
       });
     }
 
-    line = endLine;
+    // Advance past all whitespace before the next object so its line number
+    // stays accurate, while the error fragment's own range ends at its last
+    // non-whitespace character instead of the next object's first line.
+    line = startLine + countNewlines(rawFragment);
     index = stopAt;
 
     if (nextObject < 0) {

@@ -150,6 +150,11 @@ func (r *Repository) MakeForwardCleanupTasksDue(taskKey string, now int64) (int6
 	query := r.db.Model(&model.ForwardCleanupTask{})
 	if key := strings.TrimSpace(taskKey); key != "" {
 		query = query.Where("task_key = ?", key)
+	} else {
+		// Keep an explicit predicate instead of bypassing GORM's global-update
+		// guard: task_key is the primary key, so this selects exactly every
+		// real cleanup task while still allowing an intentional retry-all.
+		query = query.Where("task_key <> ''")
 	}
 	res := query.Updates(map[string]interface{}{
 		"next_run_time": now,
