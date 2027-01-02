@@ -329,6 +329,72 @@ async function answer(config: InternalAxiosRequestConfig) {
       delta,
     );
   }
+  if (bare === "dashboard/overview") {
+    const nodes = (book["node/list"]?.[0]?.res.data ?? []) as Array<
+      Record<string, unknown>
+    >;
+    const tunnels = (book["tunnel/list"]?.[0]?.res.data ?? []) as Array<{
+      status?: number;
+    }>;
+    const num = (v: unknown) => (typeof v === "number" ? v : 0);
+    const str = (v: unknown) => (typeof v === "string" ? v : "");
+    const latencyOf = (node: Record<string, unknown>) => {
+      const probe = node.latency as
+        | {
+            ok?: boolean;
+            skipped?: boolean;
+            latencyMs?: number;
+            points?: Array<{
+              ok?: boolean;
+              pinned?: boolean;
+              latencyMs?: number;
+            }>;
+          }
+        | undefined;
+
+      if (!probe || probe.skipped) return undefined;
+      if (!probe.points?.length) {
+        return probe.ok && typeof probe.latencyMs === "number"
+          ? probe.latencyMs
+          : undefined;
+      }
+      const ok = probe.points.filter(
+        (p) => p.ok && typeof p.latencyMs === "number" && p.latencyMs > 0,
+      );
+
+      return (ok.find((p) => p.pinned) ?? ok[0])?.latencyMs;
+    };
+    const servers = nodes.map((node) => ({
+      id: num(node.id),
+      name: str(node.name),
+      status: num(node.status),
+      serverIpV4: str(node.serverIpV4),
+      serverIpV6: str(node.serverIpV6),
+      serverHost: str(node.serverHost),
+      forwardMode: str(node.forwardMode) || "agent",
+      trafficResetDay: num(node.trafficResetDay),
+      expiryTime:
+        typeof node.expiryTime === "number" ? node.expiryTime : undefined,
+      expiryReminderDismissed: num(node.expiryReminderDismissed),
+      region: str(node.region),
+      regionDetected: str(node.regionDetected),
+      latencyMs: latencyOf(node),
+    }));
+
+    return {
+      code: 0,
+      msg: "操作成功",
+      data: {
+        serverTotal: servers.length,
+        serverOnline: servers.filter((s) => s.status === 1).length,
+        tunnelTotal: tunnels.length,
+        tunnelActive: tunnels.filter((t) => t.status !== 0).length,
+        servers,
+      },
+      ts: Date.now(),
+    };
+  }
+
   if (bare === "system/job-status/list") {
     const now = Date.now();
     const job = (

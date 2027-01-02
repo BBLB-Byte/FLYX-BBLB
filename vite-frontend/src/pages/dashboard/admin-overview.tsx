@@ -1,5 +1,8 @@
 import type { ForwardOverview } from "@/api";
-import type { InboundProbe } from "@/api/types";
+import type {
+  DashboardOverviewApiData,
+  DashboardServerApiItem,
+} from "@/api/types";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,14 +19,12 @@ import {
 } from "lucide-react";
 
 import {
+  getDashboardOverview,
   getForwardOverview,
-  getNodeList,
   getNodeMonthTraffic,
   getNodeTrafficHistory,
-  getTunnelList,
 } from "@/api";
 import { AnimatedPage } from "@/components/animated-page";
-import { probePoints } from "@/components/latency-cell";
 import { PageLoadingState } from "@/components/page-state";
 import { TrafficHistoryChart } from "@/components/traffic-history-chart";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
@@ -32,32 +33,10 @@ import { nodeRegionFlag } from "@/pages/node/region";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { formatTraffic } from "@/utils/traffic";
 
-type ServerRow = {
-  id: number;
-  name: string;
-  status?: number;
-  serverIpV4?: string;
-  serverIpV6?: string;
-  serverHost?: string;
-  latency?: InboundProbe;
-  expiryTime?: number;
-  expiryReminderDismissed?: number;
-  forwardMode?: string;
-  group?: string;
-  region?: string;
-  regionDetected?: string;
-  trafficResetDay?: number;
-};
+type ServerRow = DashboardServerApiItem;
 
 const DAY = 86_400_000;
 const EXPIRY_WINDOW = 30 * DAY;
-
-type TunnelRow = {
-  id: number;
-  name: string;
-  status?: number;
-  type?: number;
-};
 
 const EMPTY_FORWARD_OVERVIEW: ForwardOverview = {
   totalCount: 0,
@@ -68,6 +47,14 @@ const EMPTY_FORWARD_OVERVIEW: ForwardOverview = {
   topForwards: [],
   recentForwards: [],
   pausedForwards: [],
+};
+
+const EMPTY_DASHBOARD_OVERVIEW: DashboardOverviewApiData = {
+  serverTotal: 0,
+  serverOnline: 0,
+  tunnelTotal: 0,
+  tunnelActive: 0,
+  servers: [],
 };
 
 function isOnline(status?: number) {
@@ -84,13 +71,9 @@ function addressOf(server: ServerRow) {
 }
 
 function serverLatencyMs(server: ServerRow): number | undefined {
-  const points = probePoints(server.latency).filter(
-    (point) => point.ok && typeof point.latencyMs === "number",
-  );
-
-  if (points.length === 0) return undefined;
-
-  return (points.find((point) => point.pinned) ?? points[0]).latencyMs;
+  return typeof server.latencyMs === "number" && server.latencyMs > 0
+    ? server.latencyMs
+    : undefined;
 }
 
 function serverDisplayName(server: ServerRow): string {
@@ -113,34 +96,23 @@ type ResourceLoadResult<T> =
 
 type TranslateFn = ReturnType<typeof useI18n>["t"];
 
-async function loadDashboardServers(): Promise<
-  ResourceLoadResult<ServerRow[]>
+async function loadDashboardOverview(): Promise<
+  ResourceLoadResult<DashboardOverviewApiData>
 > {
-  const response = await getNodeList();
+  const response = await getDashboardOverview();
 
   if (response.code !== 0) {
     return { ok: false, error: response.msg?.trim() || "请求失败" };
   }
-  if (!Array.isArray(response.data)) {
-    return { ok: false, error: "服务器列表返回格式错误" };
+  if (
+    !response.data ||
+    typeof response.data !== "object" ||
+    !Array.isArray(response.data.servers)
+  ) {
+    return { ok: false, error: "概览返回格式错误" };
   }
 
-  return { ok: true, data: response.data as ServerRow[] };
-}
-
-async function loadDashboardTunnels(): Promise<
-  ResourceLoadResult<TunnelRow[]>
-> {
-  const response = await getTunnelList();
-
-  if (response.code !== 0) {
-    return { ok: false, error: response.msg?.trim() || "请求失败" };
-  }
-  if (!Array.isArray(response.data)) {
-    return { ok: false, error: "隧道列表返回格式错误" };
-  }
-
-  return { ok: true, data: response.data as TunnelRow[] };
+  return { ok: true, data: response.data };
 }
 
 async function loadDashboardForwards(): Promise<
@@ -334,19 +306,18 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const { locale, t } = useI18n();
   const {
-    data: servers,
-    updatedAt: serversUpdatedAt,
-    error: serversError,
-    loading: serversLoading,
-    reload: reloadServers,
-  } = useDashboardResource<ServerRow[]>([], loadDashboardServers);
-  const {
-    data: tunnels,
-    updatedAt: tunnelsUpdatedAt,
-    error: tunnelsError,
-    loading: tunnelsLoading,
-    reload: reloadTunnels,
-  } = useDashboardResource<TunnelRow[]>([], loadDashboardTunnels);
+    data: overview,
+    updatedAt: overviewUpdatedAt,
+    error: overviewError,
+    loading: overviewLoading,
+    reload: reloadOverview,
+  } = useDashboardResource<DashboardOverviewApiData>(
+    EMPTY_DASHBOARD_OVERVIEW,
+    loadDashboardOverview,
+  );
+  const servers = overview.servers;
+  const tunnelTotal = overview.tunnelTotal;
+  const tunnelActive = overview.tunnelActive;
   const {
     data: forwardOverview,
     updatedAt: forwardsUpdatedAt,
@@ -370,12 +341,11 @@ export default function DashboardPage() {
 
   const refreshAll = useCallback(async () => {
     await Promise.all([
-      reloadServers(),
-      reloadTunnels(),
+      reloadOverview(),
       reloadForwards(),
       reloadMonthTraffic(),
     ]);
-  }, [reloadForwards, reloadMonthTraffic, reloadServers, reloadTunnels]);
+  }, [reloadForwards, reloadMonthTraffic, reloadOverview]);
 
   useEffect(() => {
     void refreshAll();
@@ -383,29 +353,26 @@ export default function DashboardPage() {
 
   useVisiblePolling(refreshAll, 15_000, true);
 
-  const refreshing =
-    serversLoading || tunnelsLoading || forwardsLoading || monthTrafficLoading;
+  const refreshing = overviewLoading || forwardsLoading || monthTrafficLoading;
   const allInitialLoading =
-    serversUpdatedAt === null &&
-    tunnelsUpdatedAt === null &&
+    overviewUpdatedAt === null &&
     forwardsUpdatedAt === null &&
     monthTrafficUpdatedAt === null &&
     refreshing;
-  const serversUnavailable = serversUpdatedAt === null && !serversLoading;
-  const tunnelsUnavailable = tunnelsUpdatedAt === null && !tunnelsLoading;
+  const serversUnavailable = overviewUpdatedAt === null && !overviewLoading;
+  const tunnelsUnavailable = serversUnavailable;
   const forwardsUnavailable = forwardsUpdatedAt === null && !forwardsLoading;
   const monthTrafficUnavailable =
     monthTrafficUpdatedAt === null && !monthTrafficLoading;
   const statusIncomplete = serversUnavailable || forwardsUnavailable;
-  const serversPending = serversLoading && serversUpdatedAt === null;
-  const tunnelsPending = tunnelsLoading && tunnelsUpdatedAt === null;
+  const serversPending = overviewLoading && overviewUpdatedAt === null;
+  const tunnelsPending = serversPending;
   const forwardsPending = forwardsLoading && forwardsUpdatedAt === null;
   const monthTrafficPending =
     monthTrafficLoading && monthTrafficUpdatedAt === null;
 
   const stats = useMemo(() => {
     const onlineServers = servers.filter((server) => isOnline(server.status));
-    const activeTunnels = tunnels.filter((tunnel) => tunnel.status !== 0);
     const totalDown = forwardOverview.totalInFlow;
     const totalUp = forwardOverview.totalOutFlow;
     const totalTraffic = totalUp + totalDown;
@@ -436,7 +403,7 @@ export default function DashboardPage() {
     return {
       onlineServers: onlineServers.length,
       offlineServers: servers.length - onlineServers.length,
-      activeTunnels: activeTunnels.length,
+      activeTunnels: tunnelActive,
       activeForwards: forwardOverview.activeCount,
       pausedForwards: forwardOverview.pausedCount,
       totalUp,
@@ -452,7 +419,7 @@ export default function DashboardPage() {
         (server) => Number(server.trafficResetDay ?? 0) > 1,
       ),
     };
-  }, [monthTraffic, servers, tunnels, forwardOverview]);
+  }, [monthTraffic, servers, tunnelActive, forwardOverview]);
 
   const { issues, issuesTotal } = useMemo(() => {
     const now = Date.now();
@@ -551,25 +518,16 @@ export default function DashboardPage() {
         </Button>
       </div>
 
-      {(serversError || tunnelsError || forwardsError || monthTrafficError) && (
+      {(overviewError || forwardsError || monthTrafficError) && (
         <div className="mb-4 space-y-2">
           <ResourceFailureNotice
-            error={serversError}
-            label={t("服务器")}
-            loading={serversLoading}
+            error={overviewError}
+            label={t("服务器与隧道")}
+            loading={overviewLoading}
             locale={locale}
             t={t}
-            updatedAt={serversUpdatedAt}
-            onRetry={reloadServers}
-          />
-          <ResourceFailureNotice
-            error={tunnelsError}
-            label={t("隧道")}
-            loading={tunnelsLoading}
-            locale={locale}
-            t={t}
-            updatedAt={tunnelsUpdatedAt}
-            onRetry={reloadTunnels}
+            updatedAt={overviewUpdatedAt}
+            onRetry={reloadOverview}
           />
           <ResourceFailureNotice
             error={forwardsError}
@@ -632,7 +590,7 @@ export default function DashboardPage() {
               ? "—"
               : tunnelsPending
                 ? "…"
-                : `${stats.activeTunnels}/${tunnels.length}`
+                : `${stats.activeTunnels}/${tunnelTotal}`
           }
           onClick={() => navigate("/tunnel")}
         />

@@ -90,6 +90,31 @@ export interface ForwardApiItem {
   [key: string]: unknown;
 }
 
+/** Compact server row returned by the dashboard overview endpoint. */
+export interface DashboardServerApiItem {
+  id: number;
+  name: string;
+  status: number;
+  serverIpV4?: string;
+  serverIpV6?: string;
+  serverHost?: string;
+  forwardMode?: string;
+  trafficResetDay?: number;
+  expiryTime?: number;
+  expiryReminderDismissed?: number;
+  region?: string;
+  regionDetected?: string;
+  latencyMs?: number;
+}
+
+export interface DashboardOverviewApiData {
+  serverTotal: number;
+  serverOnline: number;
+  tunnelTotal: number;
+  tunnelActive: number;
+  servers: DashboardServerApiItem[];
+}
+
 export interface TunnelDiagnosisApiItem {
   success: boolean;
   description: string;

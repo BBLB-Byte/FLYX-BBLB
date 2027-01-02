@@ -311,6 +311,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/tunnel/batch-delete", h.tunnelBatchDelete)
 	mux.HandleFunc("/api/v1/tunnel/batch-redeploy", h.tunnelBatchRedeploy)
 	mux.HandleFunc("/api/v1/forward/overview", h.forwardOverview)
+	mux.HandleFunc("/api/v1/dashboard/overview", h.dashboardOverview)
 	mux.HandleFunc("/api/v1/forward/cleanup-tasks/list", h.forwardCleanupTaskList)
 	mux.HandleFunc("/api/v1/forward/cleanup-tasks/retry", h.forwardCleanupTaskRetry)
 	mux.HandleFunc("/api/v1/forward/list", h.forwardList)
