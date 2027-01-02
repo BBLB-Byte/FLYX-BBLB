@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.8
+## Version 1.1.9
+
+Version 1.1.9 adds a Background Jobs card under Settings -> System & Upgrade. It shows the last run and success time, duration, consecutive failure count and last error for cleanup retries, traffic guards, reach probes, reconnect probes, Gist backups and nftables traffic collection.
 
 Version 1.1.8 shows the latest deploy outcome per entry server in the forward rule details: synced / pending / failed, the last success time, why an entry is pending, and the consecutive retry count. The list flags rules whose entries are pending or failed, and stale rows are removed when a rule, server, or tunnel is deleted or moved to another tunnel.
 
