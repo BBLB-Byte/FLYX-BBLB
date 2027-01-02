@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.9
+## Version 1.1.10
+
+Version 1.1.10 adds a compact `dashboard/overview` endpoint so the home page no longer pulls the full server and tunnel lists every 15 seconds (300 servers + 300 tunnels benchmark: about 437 KB -> 35 KB and 15 ms -> 2 ms). The settings page upgrade logic moves into a dedicated hook with no behaviour change.
 
 Version 1.1.9 adds a Background Jobs card under Settings -> System & Upgrade. It shows the last run and success time, duration, consecutive failure count and last error for cleanup retries, traffic guards, reach probes, reconnect probes, Gist backups and nftables traffic collection.
 
