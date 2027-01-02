@@ -43,6 +43,8 @@ type Handler struct {
 	quotaControlMu    sync.Mutex
 	quotaPauseAcks    map[int64]time.Time
 	forwardPortMu     sync.Mutex
+	forwardCleanupMu  sync.Mutex
+	forwardCleanupRun map[string]struct{}
 	nftablesControlMu sync.Mutex
 	peerResourceMu    sync.Mutex
 	captchaMu         sync.Mutex
@@ -308,6 +310,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/tunnel/batch-delete", h.tunnelBatchDelete)
 	mux.HandleFunc("/api/v1/tunnel/batch-redeploy", h.tunnelBatchRedeploy)
 	mux.HandleFunc("/api/v1/forward/overview", h.forwardOverview)
+	mux.HandleFunc("/api/v1/forward/cleanup-tasks/list", h.forwardCleanupTaskList)
+	mux.HandleFunc("/api/v1/forward/cleanup-tasks/retry", h.forwardCleanupTaskRetry)
 	mux.HandleFunc("/api/v1/forward/list", h.forwardList)
 	mux.HandleFunc("/api/v1/forward/create", h.forwardCreate)
 	mux.HandleFunc("/api/v1/forward/update", h.forwardUpdate)

@@ -74,6 +74,7 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 			return result, nil, err
 		}
 		services := buildForwardServiceConfigs(serviceBase, forward, tunnel, node, fp.Port, strings.TrimSpace(fp.InIP))
+		serviceNames := forwardServiceConfigNames(services)
 		_, err = h.sendNodeCommand(node.ID, method, services, true, false)
 		if err != nil && allowFallbackAdd && method == "UpdateService" {
 			if isNotFoundError(err) {
@@ -96,6 +97,12 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 		// When a node is offline, skip it with a warning instead of failing.
 		// This lets users modify forward rules even when some entry nodes are down.
 		if err != nil && isNodeOfflineOrTimeoutError(err) {
+			// Offline means nothing was sent. A reply timeout means the agent
+			// may already be listening: remember the exact service names so a
+			// failed create's rollback can remove this entry again.
+			if isCommandReplyLostError(err) && len(serviceNames) > 0 {
+				result.ServiceNamesByNode[node.ID] = serviceNames
+			}
 			warnings = append(warnings, fmt.Sprintf("服务器 %s 不在线，已跳过下发", node.Name))
 			continue
 		}
@@ -103,8 +110,8 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 			return result, warnings, fmt.Errorf("服务器 %s 下发失败: %w", node.Name, err)
 		}
 		if strings.EqualFold(strings.TrimSpace(method), "UpdateService") || strings.EqualFold(strings.TrimSpace(method), "AddService") {
-			if names := forwardServiceConfigNames(services); len(names) > 0 {
-				result.ServiceNamesByNode[node.ID] = names
+			if len(serviceNames) > 0 {
+				result.ServiceNamesByNode[node.ID] = serviceNames
 			}
 		}
 	}

@@ -21,12 +21,15 @@ type nodeRecord = model.NodeRecord
 type chainNodeRecord = model.ChainNodeRecord
 
 const (
-	defaultNodeCommandTimeout  = 6 * time.Second
 	diagnosisCommandTimeout    = 30 * time.Second
 	diagnosisRequestTimeout    = 2 * time.Minute
 	diagnosisCommandTimeoutMsg = "诊断超时（30秒）"
 	diagnosisRequestTimeoutMsg = "诊断超时（2分钟）"
 )
+
+// defaultNodeCommandTimeout is a var rather than a const so tests can shorten
+// the wait when they simulate a reply that never arrives.
+var defaultNodeCommandTimeout = 6 * time.Second
 
 func (h *Handler) resolveForwardAccess(r *http.Request, forwardID int64) (*forwardRecord, int64, int, error) {
 	userID, roleID, err := userRoleFromRequest(r)

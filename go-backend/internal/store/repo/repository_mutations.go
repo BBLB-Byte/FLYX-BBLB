@@ -249,6 +249,12 @@ func (r *Repository) DeleteNodeCascade(nodeID int64) error {
 		if err := tx.Where("node_id = ?", nodeID).Delete(&model.NodeTrafficBaseline{}).Error; err != nil {
 			return err
 		}
+		// A permanently deleted node can never be cleaned up again: drop its
+		// pending cleanup tasks in the same transaction so they do not retry
+		// forever against a node that no longer exists.
+		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ForwardCleanupTask{}).Error; err != nil {
+			return err
+		}
 		return tx.Where("id = ?", nodeID).Delete(&model.Node{}).Error
 	})
 }

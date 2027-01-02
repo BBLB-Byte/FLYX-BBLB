@@ -356,6 +356,31 @@ func isNodeOfflineOrTimeoutError(err error) bool {
 	return shouldDeferTunnelRuntimeApplyError(err)
 }
 
+// isCommandNotSentError reports whether the agent was offline, so the command
+// never reached it and nothing can have been applied.
+func isCommandNotSentError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(strings.TrimSpace(err.Error()))
+	return strings.Contains(msg, "服务器不在线") || strings.Contains(msg, "节点不在线")
+}
+
+// isCommandReplyLostError reports whether the command was delivered but no
+// reply arrived in time. The agent may already have applied it, so callers
+// must not treat this like an offline node: the runtime change may exist and
+// has to be cleaned up by name.
+func isCommandReplyLostError(err error) bool {
+	if err == nil || isCommandNotSentError(err) {
+		return false
+	}
+	msg := strings.ToLower(strings.TrimSpace(err.Error()))
+	if msg == "" {
+		return false
+	}
+	return strings.Contains(msg, "等待服务器响应超时") || strings.Contains(msg, "timeout") || strings.Contains(msg, "超时")
+}
+
 func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string) (map[string]interface{}, error) {
 	fromNode := nodes[fromNodeID]
 	if fromNode == nil {

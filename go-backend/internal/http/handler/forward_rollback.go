@@ -12,7 +12,34 @@ import (
 	"go-backend/internal/store/repo"
 )
 
-const forwardCleanupRetryInterval = 30 * time.Second
+const (
+	// forwardCleanupRetryInterval is the base delay for a failed cleanup task;
+	// each further failure doubles it (see forwardCleanupBackoff).
+	forwardCleanupRetryInterval = 30 * time.Second
+	forwardCleanupMaxBackoff    = 30 * time.Minute
+	// forwardCleanupBatchSize caps how many due tasks one tick processes, so
+	// a long failing list cannot starve the rest.
+	forwardCleanupBatchSize = 20
+)
+
+// forwardCleanupBackoff returns the delay before a failed task is retried:
+// 30s, 1m, 2m, 4m … capped at 30m.
+func forwardCleanupBackoff(attempts int) time.Duration {
+	if attempts < 1 {
+		attempts = 1
+	}
+	delay := forwardCleanupRetryInterval
+	for i := 2; i <= attempts; i++ {
+		delay *= 2
+		if delay >= forwardCleanupMaxBackoff {
+			return forwardCleanupMaxBackoff
+		}
+	}
+	if delay > forwardCleanupMaxBackoff {
+		return forwardCleanupMaxBackoff
+	}
+	return delay
+}
 
 // rollbackFailedForwardCreate removes the just-created database row and the
 // runtime state already pushed by the failed creation. Cleanup failures are
@@ -111,13 +138,13 @@ func (h *Handler) retryPendingForwardCleanups() {
 	if h == nil || h.repo == nil {
 		return
 	}
-	tasks, err := h.repo.ListForwardCleanupTasks()
+	tasks, err := h.repo.ListDueForwardCleanupTasks(time.Now().UnixMilli(), forwardCleanupBatchSize)
 	if err != nil {
 		log.Printf("forward cleanup task lookup failed: %v", err)
 		return
 	}
 	for _, task := range tasks {
-		if err := h.executeForwardCleanupTask(task); err != nil {
+		if err := h.runForwardCleanupTask(task); err != nil {
 			log.Printf("forward cleanup retry failed task=%s node=%d mode=%s: %v", task.TaskKey, task.NodeID, task.Mode, err)
 		}
 	}
@@ -132,23 +159,83 @@ func (h *Handler) retryPendingForwardCleanupForNode(nodeID int64) {
 		log.Printf("forward cleanup task lookup failed node=%d: %v", nodeID, err)
 		return
 	}
+	// A reconnect runs the node's tasks right away, even when the failure
+	// backoff has not expired yet.
 	for _, task := range tasks {
-		if err := h.executeForwardCleanupTask(task); err != nil {
+		if err := h.runForwardCleanupTask(task); err != nil {
 			log.Printf("forward cleanup reconnect retry failed task=%s node=%d mode=%s: %v", task.TaskKey, nodeID, task.Mode, err)
 		}
 	}
+}
+
+// runForwardCleanupTask executes one listed task, allowing only a single
+// in-flight execution per task key. A second caller that listed the same task
+// (timer tick vs reconnect, say) is skipped instead of racing with the first.
+func (h *Handler) runForwardCleanupTask(task model.ForwardCleanupTask) error {
+	if h == nil || h.repo == nil {
+		return errors.New("handler not initialized")
+	}
+	if !h.claimForwardCleanupTask(task.TaskKey) {
+		return nil
+	}
+	defer h.releaseForwardCleanupTask(task.TaskKey)
+
+	// The list snapshot may be stale by now: the task could have been
+	// completed, dropped with its node, or updated by an earlier retry.
+	current, err := h.repo.GetForwardCleanupTask(task.TaskKey)
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return nil
+	}
+	if current.Attempts != task.Attempts || current.UpdatedTime != task.UpdatedTime {
+		return nil
+	}
+	return h.executeForwardCleanupTask(*current)
+}
+
+func (h *Handler) claimForwardCleanupTask(taskKey string) bool {
+	h.forwardCleanupMu.Lock()
+	defer h.forwardCleanupMu.Unlock()
+	if h.forwardCleanupRun == nil {
+		h.forwardCleanupRun = make(map[string]struct{})
+	}
+	if _, busy := h.forwardCleanupRun[taskKey]; busy {
+		return false
+	}
+	h.forwardCleanupRun[taskKey] = struct{}{}
+	return true
+}
+
+func (h *Handler) releaseForwardCleanupTask(taskKey string) {
+	h.forwardCleanupMu.Lock()
+	delete(h.forwardCleanupRun, taskKey)
+	h.forwardCleanupMu.Unlock()
 }
 
 func (h *Handler) executeForwardCleanupTask(task model.ForwardCleanupTask) error {
 	if h == nil || h.repo == nil {
 		return errors.New("handler not initialized")
 	}
-	node, err := h.getNodeRecord(task.NodeID)
+	node, err := h.repo.GetNodeRecord(task.NodeID)
 	if err != nil {
+		// Database failure: keep the task so a later attempt can retry.
 		return err
 	}
-	if node == nil || node.Status != 1 {
+	if node == nil {
+		// The node was permanently deleted, so there is nothing left to clean
+		// up. Drop the task instead of retrying it forever.
+		if delErr := h.repo.DeleteForwardCleanupTask(task.TaskKey); delErr != nil {
+			return delErr
+		}
+		log.Printf("forward cleanup task dropped: node=%d task=%s no longer exists", task.NodeID, task.TaskKey)
 		return nil
+	}
+	if node.Status != 1 {
+		// Offline: keep the task, but push out the next background attempt.
+		// A reconnect runs it early via retryPendingForwardCleanupForNode.
+		return h.deferForwardCleanupTask(&task, errors.New("服务器不在线，等待重连后重试"))
 	}
 
 	var cleanupErr error
@@ -169,14 +256,21 @@ func (h *Handler) executeForwardCleanupTask(task model.ForwardCleanupTask) error
 	if cleanupErr == nil {
 		return h.repo.DeleteForwardCleanupTask(task.TaskKey)
 	}
+	return h.deferForwardCleanupTask(&task, cleanupErr)
+}
 
+// deferForwardCleanupTask records a failed attempt with exponential backoff.
+// The write is an update only, so a task that was completed or dropped while
+// this attempt was running can never be re-inserted.
+func (h *Handler) deferForwardCleanupTask(task *model.ForwardCleanupTask, cause error) error {
 	task.Attempts++
-	task.LastError = cleanupErr.Error()
+	task.LastError = cause.Error()
 	task.UpdatedTime = time.Now().UnixMilli()
-	if saveErr := h.repo.SaveForwardCleanupTask(&task); saveErr != nil {
-		return errors.Join(cleanupErr, saveErr)
+	task.NextRunTime = task.UpdatedTime + forwardCleanupBackoff(task.Attempts).Milliseconds()
+	if _, saveErr := h.repo.UpdateForwardCleanupTaskFailure(task.TaskKey, task.Attempts, task.LastError, task.NextRunTime, task.UpdatedTime); saveErr != nil {
+		return errors.Join(cause, saveErr)
 	}
-	return cleanupErr
+	return cause
 }
 
 func splitCleanupServiceNames(raw string) []string {

@@ -11,8 +11,12 @@ type ForwardCleanupTask struct {
 	ServiceNames string `gorm:"column:service_names;type:text;not null"`
 	LastError    string `gorm:"column:last_error;type:text;not null"`
 	Attempts     int    `gorm:"column:attempts;not null;default:0"`
-	CreatedTime  int64  `gorm:"column:created_time;not null"`
-	UpdatedTime  int64  `gorm:"column:updated_time;not null"`
+	// NextRunTime is when the background loop may try this task again. Failed
+	// attempts push it out (exponential backoff); a reconnect or a manual
+	// retry runs the task early regardless of the time.
+	NextRunTime int64 `gorm:"column:next_run_time;not null;default:0"`
+	CreatedTime int64 `gorm:"column:created_time;not null"`
+	UpdatedTime int64 `gorm:"column:updated_time;not null"`
 }
 
 func (ForwardCleanupTask) TableName() string { return "forward_cleanup_task" }
