@@ -1,0 +1,1 @@
+import{Cr as e,br as t,fr as n}from"./index-BKsSVf9i.js";t();var r=e(n(),1);const i=({children:e,className:t})=>(0,r.jsx)(`div`,{className:t,children:e});export{i as t};

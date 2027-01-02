@@ -1,0 +1,1 @@
+import{Cr as e,br as t}from"./index-BKsSVf9i.js";import{D as n,t as r}from"./CartesianChart-CLsnFqZS.js";var i=e(t()),a=[`axis`],o=(0,i.forwardRef)((e,t)=>i.createElement(r,{chartName:`LineChart`,defaultTooltipEventType:`axis`,validateTooltipEventTypes:a,tooltipPayloadSearcher:n,categoricalChartProps:e,ref:t}));export{o as t};
