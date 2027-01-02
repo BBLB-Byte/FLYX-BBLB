@@ -19,7 +19,7 @@ import {
   rectSortingStrategy,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { List, Table2 } from "lucide-react";
+import { List, Table2, TriangleAlert } from "lucide-react";
 
 import { copyWithToast } from "@/utils/clipboard";
 import { ActionSheet } from "@/components/action-sheet";
@@ -70,6 +70,11 @@ import {
   buildForwardDiagnosisFallbackResult,
   type ForwardDiagnosisResult,
 } from "@/pages/forward/diagnosis";
+import {
+  buildForwardDeployStatusLines,
+  forwardDeployIssueHint,
+  hasForwardDeployIssue,
+} from "@/pages/forward/deploy-status";
 import { diagnoseForwardStream } from "@/api/diagnosis-stream";
 import {
   executeForwardBatchChangeTunnel,
@@ -2009,6 +2014,16 @@ export default function ForwardPage({
                     {getStrategyDisplay(forward.strategy).text}
                   </Chip>
                 )}
+                {hasForwardDeployIssue(forward.deployStatus) && (
+                  <Chip
+                    className="shrink-0"
+                    color="warning"
+                    size="sm"
+                    variant="flat"
+                  >
+                    {tr("待同步")}
+                  </Chip>
+                )}
               </>
             }
             meta={meta.filter(Boolean).join(" · ")}
@@ -2243,6 +2258,14 @@ export default function ForwardPage({
                         <span className="truncate font-medium text-foreground">
                           {forward.name}
                         </span>
+                        {hasForwardDeployIssue(forward.deployStatus) && (
+                          <span
+                            className="shrink-0 text-warning"
+                            title={forwardDeployIssueHint(forward.deployStatus)}
+                          >
+                            <TriangleAlert className="h-3.5 w-3.5" />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="max-w-[10rem] truncate px-3 py-2.5 text-default-500">
@@ -2383,6 +2406,9 @@ export default function ForwardPage({
         const directFlow = forward
           ? (forward.inFlow || 0) + (forward.outFlow || 0)
           : 0;
+        const deployLines = forward
+          ? buildForwardDeployStatusLines(forward.deployStatus)
+          : [];
         const rows: Array<[string, React.ReactNode]> = forward
           ? ([
               [
@@ -2403,6 +2429,9 @@ export default function ForwardPage({
                   .join("\n") || "-",
               ],
               ["隧道", forward.tunnelName || UNCATEGORIZED_FORWARD_TUNNEL_NAME],
+              deployLines.length > 0
+                ? ["部署状态", deployLines.join("\n")]
+                : null,
               hasMultipleAddresses(forward.remoteAddr)
                 ? ["策略", getStrategyDisplay(forward.strategy).text]
                 : null,

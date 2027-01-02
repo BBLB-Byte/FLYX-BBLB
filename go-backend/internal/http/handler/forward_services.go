@@ -45,7 +45,13 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 		if len(entryNodeIDs) == 0 {
 			return result, nil, errors.New("nftables 转发缺少入口服务器")
 		}
-		return result, nil, h.syncNftablesNode(entryNodeIDs[0])
+		nodeID := entryNodeIDs[0]
+		syncErr := h.syncNftablesNode(nodeID)
+		h.recordForwardDeployOutcome(forward.ID, nodeID, syncErr)
+		if syncErr == nil {
+			h.pruneForwardDeployStatuses(forward.ID, []int64{nodeID})
+		}
+		return result, nil, syncErr
 	}
 	if tunnelIsRealm(tunnel) {
 		warnings, err := h.syncRealmForward(forward, nil)
@@ -79,6 +85,7 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 		if err != nil && allowFallbackAdd && method == "UpdateService" {
 			if isNotFoundError(err) {
 				if delErr := h.deleteForwardServicesOnNode(forward, node.ID); delErr != nil && !isNotFoundError(delErr) {
+					h.recordForwardDeployOutcome(forward.ID, node.ID, delErr)
 					return result, warnings, fmt.Errorf("服务器 %s 清理旧服务失败: %w", node.Name, delErr)
 				}
 			}
@@ -103,18 +110,22 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 			if isCommandReplyLostError(err) && len(serviceNames) > 0 {
 				result.ServiceNamesByNode[node.ID] = serviceNames
 			}
+			h.recordForwardDeployOutcome(forward.ID, node.ID, err)
 			warnings = append(warnings, fmt.Sprintf("服务器 %s 不在线，已跳过下发", node.Name))
 			continue
 		}
 		if err != nil {
+			h.recordForwardDeployOutcome(forward.ID, node.ID, err)
 			return result, warnings, fmt.Errorf("服务器 %s 下发失败: %w", node.Name, err)
 		}
+		h.recordForwardDeployOutcome(forward.ID, node.ID, nil)
 		if strings.EqualFold(strings.TrimSpace(method), "UpdateService") || strings.EqualFold(strings.TrimSpace(method), "AddService") {
 			if len(serviceNames) > 0 {
 				result.ServiceNamesByNode[node.ID] = serviceNames
 			}
 		}
 	}
+	h.pruneForwardDeployStatuses(forward.ID, forwardPortNodeIDs(ports))
 
 	// Keep paused forwards paused after UpdateService/AddService, since agent-side UpdateService
 	// always restarts services.
@@ -361,6 +372,7 @@ func (h *Handler) controlForwardServices(forward *forwardRecord, commandType str
 
 		nodeHandled, lastNotFoundErr, err := h.controlForwardServicesOnNode(fp.NodeID, bases, commandType)
 		if err != nil {
+			h.recordForwardDeployOutcome(forward.ID, fp.NodeID, err)
 			return err
 		}
 
@@ -376,6 +388,7 @@ func (h *Handler) controlForwardServices(forward *forwardRecord, commandType str
 		}
 
 		if nodeHandled {
+			h.recordForwardDeployOutcome(forward.ID, fp.NodeID, nil)
 			continue
 		}
 		if tolerateNotFound {

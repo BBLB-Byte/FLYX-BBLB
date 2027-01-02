@@ -199,47 +199,71 @@ func (h *Handler) ensureRealmKernel(nodeID int64, create bool) (*model.NodeKerne
 // syncRealmNodes re-renders realm on the nodes. Offline nodes are skipped
 // with a warning; they catch up when the agent reconnects.
 func (h *Handler) syncRealmNodes(nodeIDs []int64, override map[int64]bool) ([]string, error) {
+	return h.syncRealmNodesObserved(nodeIDs, override, nil)
+}
+
+// syncRealmNodesObserved is syncRealmNodes with a per-node outcome callback:
+// onResult receives nil when the node applied the config, the deferrable error
+// when the node is offline and the failure otherwise.
+func (h *Handler) syncRealmNodesObserved(nodeIDs []int64, override map[int64]bool, onResult func(nodeID int64, err error)) ([]string, error) {
 	var warnings []string
+	report := func(nodeID int64, err error) {
+		if onResult != nil {
+			onResult(nodeID, err)
+		}
+	}
 	for _, nodeID := range uniqueInt64s(nodeIDs) {
 		if nodeID <= 0 {
 			continue
 		}
 		endpoints, _, err := h.realmNodeEndpoints(nodeID, override)
 		if err != nil {
+			report(nodeID, err)
 			return warnings, err
 		}
 		k, err := h.ensureRealmKernel(nodeID, len(endpoints) > 0)
 		if err != nil {
+			report(nodeID, err)
 			return warnings, err
 		}
 		if k == nil {
+			report(nodeID, nil)
 			continue
 		}
 		install := k.InstalledVersion == ""
 		if err := h.applyKernelWith(k.ID, install, override); err != nil {
 			if isNodeOfflineOrTimeoutError(err) {
 				warnings = append(warnings, fmt.Sprintf("服务器 %s 不在线，realm 配置待服务器上线后下发", h.nodeLabel(nodeID)))
+				report(nodeID, err)
 				continue
 			}
 			if strings.Contains(err.Error(), "不支持的内核类型") {
+				report(nodeID, err)
 				return warnings, fmt.Errorf("服务器 %s 的 agent 版本过旧，不支持 realm，请先升级服务器", h.nodeLabel(nodeID))
 			}
+			report(nodeID, err)
 			return warnings, fmt.Errorf("服务器 %s realm 下发失败: %w", h.nodeLabel(nodeID), err)
 		}
+		report(nodeID, nil)
 	}
 	return warnings, nil
 }
 
-// syncRealmForward re-renders the realm nodes of one forward.
+// syncRealmForward re-renders the realm nodes of one forward and records the
+// per-entry deploy outcome.
 func (h *Handler) syncRealmForward(forward *forwardRecord, override map[int64]bool) ([]string, error) {
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
 		return nil, err
 	}
-	warnings, err := h.syncRealmNodes(forwardPortNodeIDs(ports), override)
+	nodeIDs := forwardPortNodeIDs(ports)
+	warnings, err := h.syncRealmNodesObserved(nodeIDs, override, func(nodeID int64, nodeErr error) {
+		h.recordForwardDeployOutcome(forward.ID, nodeID, nodeErr)
+	})
 	if err != nil {
 		return warnings, err
 	}
+	h.pruneForwardDeployStatuses(forward.ID, nodeIDs)
 	if forward.SpeedID.Valid || forward.IPSpeedID.Valid || forward.MaxConn > 0 || forward.IPMaxConn > 0 {
 		warnings = append(warnings, "realm 引擎不支持限速和连接数限制，这些设置不生效")
 	}

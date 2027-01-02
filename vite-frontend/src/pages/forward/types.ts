@@ -1,6 +1,18 @@
 import type { BatchOperationFailure } from "@/api/types";
 
 /** Shapes used by the forward page. */
+export interface ForwardDeployStatus {
+  nodeId: number;
+  nodeName: string;
+  state: string;
+  lastAttemptTime: number;
+  lastSuccessTime: number;
+  lastError: string;
+  pendingReason: string;
+  retryCount: number;
+  updatedTime: number;
+}
+
 export interface Forward {
   id: number;
   name: string;
@@ -26,6 +38,8 @@ export interface Forward {
   proxyProtocol?: number;
   proxyProtocolReceive?: number;
   proxyProtocolSend?: number;
+  /** Most recent deploy outcome per entry server. */
+  deployStatus?: ForwardDeployStatus[];
 }
 
 export interface Tunnel {

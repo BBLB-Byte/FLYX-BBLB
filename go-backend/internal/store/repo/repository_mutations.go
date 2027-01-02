@@ -255,6 +255,9 @@ func (r *Repository) DeleteNodeCascade(nodeID int64) error {
 		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ForwardCleanupTask{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ForwardDeployStatus{}).Error; err != nil {
+			return err
+		}
 		return tx.Where("id = ?", nodeID).Delete(&model.Node{}).Error
 	})
 }
@@ -516,6 +519,9 @@ func (r *Repository) DeleteTunnelCascade(tunnelID int64) error {
 		if err := tx.Where("forward_id IN (?)", forwardIDs).Delete(&model.ForwardPort{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("forward_id IN (?)", tx.Model(&model.Forward{}).Select("id").Where("tunnel_id = ?", tunnelID)).Delete(&model.ForwardDeployStatus{}).Error; err != nil {
+			return err
+		}
 		if err := tx.Where("tunnel_id = ?", tunnelID).Delete(&model.Forward{}).Error; err != nil {
 			return err
 		}
@@ -621,6 +627,9 @@ func (r *Repository) DeleteForwardCascade(forwardID int64) error {
 			return err
 		}
 		if err := tx.Where("forward_id = ?", forwardID).Delete(&model.ForwardPort{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("forward_id = ?", forwardID).Delete(&model.ForwardDeployStatus{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("forward_id = ?", forwardID).Delete(&model.NodeInboundRelay{}).Error; err != nil {

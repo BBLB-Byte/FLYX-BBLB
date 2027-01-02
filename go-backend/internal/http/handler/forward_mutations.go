@@ -714,9 +714,11 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if err := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); err != nil {
+				h.recordForwardDeployOutcome(forward.ID, entryNodeIDs[0], err)
 				f++
 				failures = appendBatchFailure(failures, id, forward.Name, err)
 			} else {
+				h.recordForwardDeployOutcome(forward.ID, entryNodeIDs[0], nil)
 				s++
 			}
 			continue

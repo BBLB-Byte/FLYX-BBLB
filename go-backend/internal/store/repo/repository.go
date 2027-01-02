@@ -224,6 +224,7 @@ func autoMigrateModels(db *gorm.DB) error {
 		&model.Forward{},
 		&model.ForwardPort{},
 		&model.ForwardCleanupTask{},
+		&model.ForwardDeployStatus{},
 		&model.Node{},
 		&model.NodeSSHConfig{},
 		&model.NodeUninstall{},

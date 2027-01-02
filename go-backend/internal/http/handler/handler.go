@@ -597,6 +597,7 @@ func (h *Handler) forwardList(w http.ResponseWriter, r *http.Request) {
 		}
 		items = filtered
 	}
+	h.attachForwardDeployStatuses(items)
 	response.WriteJSON(w, response.OK(items))
 }
 

@@ -329,6 +329,61 @@ async function answer(config: InternalAxiosRequestConfig) {
       delta,
     );
   }
+  if (bare === "forward/list" && entries?.length) {
+    const hit = entries.find((e) => e.key === key) ?? entries[0];
+    const cloned = shiftTimes(
+      structuredClone(hit.res),
+      fixtures.recordedAt,
+      delta,
+    ) as { data?: unknown };
+    const nodes = (book["node/list"]?.[0]?.res.data ?? []) as Array<{
+      id: number;
+      name?: string;
+    }>;
+    const nodeNames = new Map(nodes.map((n) => [Number(n.id), n.name ?? ""]));
+    const tunnels = (book["tunnel/list"]?.[0]?.res.data ?? []) as Array<{
+      id: number;
+      inNodeId?: Array<{ nodeId?: number }> | { nodeId?: number };
+    }>;
+    const entryNodes = new Map<number, number[]>();
+
+    for (const tunnel of tunnels) {
+      const list = Array.isArray(tunnel.inNodeId)
+        ? tunnel.inNodeId
+        : tunnel.inNodeId
+          ? [tunnel.inNodeId]
+          : [];
+
+      entryNodes.set(
+        Number(tunnel.id),
+        list.map((x) => Number(x.nodeId)).filter((x) => x > 0),
+      );
+    }
+
+    if (Array.isArray(cloned.data)) {
+      // The recorded response predates per-entry deploy status: show a
+      // plausible synced state for every demo entry node.
+      const now = Date.now();
+
+      for (const row of cloned.data as Array<Record<string, unknown>>) {
+        const ids = entryNodes.get(Number(row.tunnelId)) ?? [];
+
+        row.deployStatus = ids.map((nodeId) => ({
+          nodeId,
+          nodeName: nodeNames.get(nodeId) ?? `#${nodeId}`,
+          state: "ok",
+          lastAttemptTime: now,
+          lastSuccessTime: now,
+          lastError: "",
+          pendingReason: "",
+          retryCount: 0,
+          updatedTime: now,
+        }));
+      }
+    }
+
+    return cloned;
+  }
   if (entries?.length && !write) {
     const hit = entries.find((e) => e.key === key) ?? entries[0];
     const cloned = structuredClone(hit.res);

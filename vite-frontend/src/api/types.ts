@@ -47,6 +47,21 @@ export interface TunnelApiItem {
   [key: string]: unknown;
 }
 
+// Per-entry deploy outcome of a forward rule (one row per entry server).
+export type ForwardDeployState = "ok" | "failed" | "pending";
+
+export interface ForwardDeployStatusApiItem {
+  nodeId: number;
+  nodeName?: string;
+  state?: ForwardDeployState | string;
+  lastAttemptTime?: number;
+  lastSuccessTime?: number;
+  lastError?: string;
+  pendingReason?: string;
+  retryCount?: number;
+  updatedTime?: number;
+}
+
 export interface ForwardApiItem {
   id: number;
   name: string;
@@ -71,6 +86,7 @@ export interface ForwardApiItem {
   proxyProtocolSend?: number;
   updatedTime?: number;
   inx?: number;
+  deployStatus?: ForwardDeployStatusApiItem[];
   [key: string]: unknown;
 }
 

@@ -1,7 +1,8 @@
-import type { ForwardApiItem } from "@/api/types";
+import type { ForwardApiItem, ForwardDeployStatusApiItem } from "@/api/types";
 
 import {
   Forward,
+  ForwardDeployStatus,
   ForwardGroupOrderMap,
   ForwardGroupCollapsedMap,
 } from "@/pages/forward/types";
@@ -339,10 +340,38 @@ export const isSameGroupCollapsedMap = (
   return true;
 };
 
+// Per-entry deploy status as the panel reports it; missing fields (an older
+// backend or a recorded demo) fall back to an empty list.
+export const normalizeForwardDeployStatus = (
+  items?: ForwardDeployStatusApiItem[],
+): ForwardDeployStatus[] => {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items
+    .filter((item) => item && typeof item === "object")
+    .map((item) => ({
+      nodeId: typeof item.nodeId === "number" ? item.nodeId : 0,
+      nodeName: typeof item.nodeName === "string" ? item.nodeName : "",
+      state: typeof item.state === "string" ? item.state : "",
+      lastAttemptTime:
+        typeof item.lastAttemptTime === "number" ? item.lastAttemptTime : 0,
+      lastSuccessTime:
+        typeof item.lastSuccessTime === "number" ? item.lastSuccessTime : 0,
+      lastError: typeof item.lastError === "string" ? item.lastError : "",
+      pendingReason:
+        typeof item.pendingReason === "string" ? item.pendingReason : "",
+      retryCount: typeof item.retryCount === "number" ? item.retryCount : 0,
+      updatedTime: typeof item.updatedTime === "number" ? item.updatedTime : 0,
+    }));
+};
+
 export const normalizeForwardItems = (items: Forward[]): Forward[] => {
   return items.map((forward) => ({
     ...forward,
     serviceRunning: forward.status === 1,
+    deployStatus: normalizeForwardDeployStatus(forward.deployStatus),
   }));
 };
 
@@ -383,5 +412,6 @@ export const mapForwardApiItems = (items: ForwardApiItem[]): Forward[] => {
           ? forward.proxyProtocol
           : 0,
     serviceRunning: forward.status === 1,
+    deployStatus: normalizeForwardDeployStatus(forward.deployStatus),
   }));
 };
