@@ -5,7 +5,7 @@ import type {
 } from "@/api/types";
 import type { UpdateReleaseChannel } from "@/utils/version-update";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 import {
@@ -44,7 +44,7 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
     !systemUpgradeLoading &&
       !systemUpgradeChecking &&
       !systemUpgradeExecuting &&
-      systemUpgradeInfo?.capability.capable !== false,
+      systemUpgradeInfo?.capability.capable === true,
   );
   const canOpenSystemUpgradeModal = Boolean(
     systemUpgradeInfo?.capability.capable &&
@@ -54,12 +54,18 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
       !systemUpgradeExecuting,
   );
 
+  const loadRequestIdRef = useRef(0);
+  const checkRequestIdRef = useRef(0);
+
   const loadSystemUpgradeInfo = useCallback(
     async (channel: UpdateReleaseChannel = updateChannel) => {
+      const requestId = ++loadRequestIdRef.current;
+
       setSystemUpgradeLoading(true);
       try {
         const response = await getSystemUpgradeVersion();
 
+        if (requestId !== loadRequestIdRef.current) return;
         if (response.code === 0 && response.data) {
           setSystemUpgradeInfo({
             ...response.data,
@@ -77,9 +83,12 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
           setSystemUpgradeInfo(null);
         }
       } catch {
+        if (requestId !== loadRequestIdRef.current) return;
         setSystemUpgradeInfo(null);
       } finally {
-        setSystemUpgradeLoading(false);
+        if (requestId === loadRequestIdRef.current) {
+          setSystemUpgradeLoading(false);
+        }
       }
     },
     [updateChannel],
@@ -87,11 +96,13 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
 
   const handleCheckSystemUpgrade = useCallback(async () => {
     const channel = updateChannel;
+    const requestId = ++checkRequestIdRef.current;
 
     setSystemUpgradeChecking(true);
     try {
       const response = await checkSystemUpgrade(channel);
 
+      if (requestId !== checkRequestIdRef.current) return false;
       if (response.code === 0 && response.data) {
         const data = response.data as SystemUpgradeCheckApiData;
 
@@ -104,11 +115,11 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
 
           return false;
         }
-        toast.success(
-          data.latestVersion
-            ? `已检查到最新版本 ${data.latestVersion}`
-            : "未获取到可用版本",
-        );
+        if (data.latestVersion) {
+          toast.success(`已检查到最新版本 ${data.latestVersion}`);
+        } else {
+          toast.error("未获取到可用版本");
+        }
 
         return Boolean(
           data.capability.capable && data.hasUpdate && data.releases?.length,
@@ -119,11 +130,14 @@ export function useSystemUpgrade(updateChannel: UpdateReleaseChannel) {
         toast.error(response.msg || "检查更新失败");
       }
     } catch {
+      if (requestId !== checkRequestIdRef.current) return false;
       setSystemUpgradeReleases([]);
       setSystemUpgradeCheckedChannel(null);
       toast.error("检查更新失败，请重试");
     } finally {
-      setSystemUpgradeChecking(false);
+      if (requestId === checkRequestIdRef.current) {
+        setSystemUpgradeChecking(false);
+      }
     }
 
     return false;

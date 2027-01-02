@@ -32,6 +32,8 @@ export function useVisiblePolling(
       running = true;
       try {
         await refreshRef.current();
+      } catch {
+        // Callers handle/report fetch errors; keep polling alive cleanly.
       } finally {
         running = false;
         schedule();

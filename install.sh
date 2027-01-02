@@ -606,6 +606,15 @@ install_agent() {
 
   local tmp_binary="$INSTALL_DIR/$AGENT_NAME.new"
 
+  # 先下载 FLYX-BBLB agent，失败时保留现有运行中服务
+  echo "⬇️ 下载 FLYX-BBLB agent 中..."
+  rm -f "$tmp_binary"
+  if ! curl -fL "$DOWNLOAD_URL" -o "$tmp_binary" || [[ ! -f "$tmp_binary" || ! -s "$tmp_binary" ]]; then
+    rm -f "$tmp_binary"
+    echo "❌ 下载失败，请检查网络或下载链接。"
+    exit 1
+  fi
+
   # 停止并禁用已有服务
   if agent_service_exists; then
     echo "🔍 检测到已存在的FLYX-BBLB agent服务"
@@ -615,15 +624,6 @@ install_agent() {
     echo "🚫 禁用自启"
   fi
 
-  # 下载 FLYX-BBLB agent
-  echo "⬇️ 下载 FLYX-BBLB agent 中..."
-  rm -f "$tmp_binary"
-  curl -L "$DOWNLOAD_URL" -o "$tmp_binary"
-  if [[ ! -f "$tmp_binary" || ! -s "$tmp_binary" ]]; then
-    rm -f "$tmp_binary"
-    echo "❌ 下载失败，请检查网络或下载链接。"
-    exit 1
-  fi
   mv "$tmp_binary" "$INSTALL_DIR/$AGENT_NAME"
   chmod +x "$INSTALL_DIR/$AGENT_NAME"
   echo "✅ 下载完成"
@@ -690,8 +690,8 @@ update_agent() {
   # 先下载新版本
   echo "⬇️ 下载最新版本..."
   rm -f "$INSTALL_DIR/$AGENT_NAME.new"
-  curl -L "$DOWNLOAD_URL" -o "$INSTALL_DIR/$AGENT_NAME.new"
-  if [[ ! -f "$INSTALL_DIR/$AGENT_NAME.new" || ! -s "$INSTALL_DIR/$AGENT_NAME.new" ]]; then
+  if ! curl -fL "$DOWNLOAD_URL" -o "$INSTALL_DIR/$AGENT_NAME.new" || [[ ! -f "$INSTALL_DIR/$AGENT_NAME.new" || ! -s "$INSTALL_DIR/$AGENT_NAME.new" ]]; then
+    rm -f "$INSTALL_DIR/$AGENT_NAME.new"
     echo "❌ 下载失败。"
     return 1
   fi
@@ -711,7 +711,10 @@ update_agent() {
 
   # 重启服务
   echo "🔄 重启服务..."
-  start_agent_service
+  if ! start_agent_service || ! agent_service_is_active; then
+    echo "❌ 服务启动失败，请检查服务日志。"
+    return 1
+  fi
   
   echo "✅ 更新完成，服务已重新启动。"
 }

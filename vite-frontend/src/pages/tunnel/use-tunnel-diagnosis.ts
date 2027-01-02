@@ -143,6 +143,7 @@ export function useTunnelDiagnosis() {
             });
           },
           onDone: (progress) => {
+            if (abortController.signal.aborted) return;
             setDiagnosisProgress({
               total: progress.total,
               completed: progress.completed,
@@ -152,14 +153,23 @@ export function useTunnelDiagnosis() {
             });
           },
           onError: (message) => {
+            if (abortController.signal.aborted) return;
             streamErrorMessage = message;
           },
         },
         abortController.signal,
       );
 
+      if (abortController.signal.aborted) {
+        return;
+      }
+
       if (streamResult.fallback) {
         const response = await diagnoseTunnel(tunnel.id);
+
+        if (abortController.signal.aborted) {
+          return;
+        }
 
         if (response.code === 0) {
           const resultData = response.data as DiagnosisResult;
@@ -229,8 +239,8 @@ export function useTunnelDiagnosis() {
     } finally {
       if (diagnosisAbortRef.current === abortController) {
         diagnosisAbortRef.current = null;
+        setDiagnosisLoading(false);
       }
-      setDiagnosisLoading(false);
     }
   };
 
