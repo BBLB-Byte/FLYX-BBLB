@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.4
+## Version 1.1.5
+
+Version 1.1.5 finishes the large-file split: the forwarding, server, settings, and tunnel pages plus the server/tunnel monitor views extract their state, models, and widgets into dedicated modules, and the Agent's WebSocket reporter is split into seven files by responsibility. Page behaviour and the agent protocol are unchanged.
 
 Version 1.1.4 adds a dedicated forwarding overview endpoint so the dashboard no longer fetches the full rule list every 15 seconds. The traffic section now states what each figure counts and when it was updated; frontend API code is split by domain with leftover calls and demo fixtures for removed features deleted; regression tests cover paused-rule replay and repeated reconnects without duplicate services, and the PostgreSQL contract job now runs every PostgreSQL test.
 
