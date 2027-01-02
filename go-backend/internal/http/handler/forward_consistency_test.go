@@ -202,3 +202,42 @@ func forwardStatusOf(t *testing.T, agent *cleanupAgent, forwardID int64) int {
 	}
 	return status
 }
+
+// TestForwardRedeployAfterAgentUpgradeUsesUpdateService covers the upgrade
+// path: after an Agent upgrade the panel replays every forward on that node
+// with UpdateService (never AddService, which would duplicate listeners) and
+// refreshes the per-entry deploy status.
+func TestForwardRedeployAfterAgentUpgradeUsesUpdateService(t *testing.T) {
+	agent := newCleanupAgent(t)
+	forwardID := seedForwardConsistencyForward(t, agent, 1)
+
+	if ok := agent.h.redeployNodeRuntimeAfterUpgrade(1); !ok {
+		t.Fatal("redeploy after agent upgrade failed")
+	}
+
+	commands := agent.commandSnapshot()
+	types := commandTypes(commands)
+	sawUpdate := false
+	for _, command := range commands {
+		switch command.Type {
+		case "AddService":
+			t.Fatalf("upgrade redeploy must not AddService a duplicate: %s", string(command.Data))
+		case "UpdateService":
+			sawUpdate = true
+			if names := forwardCommandServiceNames(t, command); len(names) != 2 {
+				t.Fatalf("UpdateService payload = %v, want tcp+udp services", names)
+			}
+		}
+	}
+	if !sawUpdate {
+		t.Fatalf("expected UpdateService after agent upgrade, got %v", types)
+	}
+
+	rows, err := agent.h.repo.ListForwardDeployStatusViews([]int64{forwardID})
+	if err != nil {
+		t.Fatalf("list deploy status: %v", err)
+	}
+	if len(rows) != 1 || rows[0].State != "ok" || rows[0].LastSuccessTime == 0 {
+		t.Fatalf("deploy status after upgrade redeploy = %+v, want ok", rows)
+	}
+}

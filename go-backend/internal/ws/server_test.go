@@ -303,3 +303,62 @@ func TestRealtimeSessionGetsLatestNodeMetricOnConnect(t *testing.T) {
 		}
 	}
 }
+
+// TestLegacyAgentWithoutMessageTypeStillReportsMetrics guards the old Agent
+// protocol paths: an old agent connects without the newer query parameters
+// and sends system info messages without a "type" field. The panel must still
+// mark it online and route the message into the metric pipeline.
+func TestLegacyAgentWithoutMessageTypeStillReportsMetrics(t *testing.T) {
+	secret := "legacy-agent-panel-secret"
+	r, err := repo.Open(t.TempDir() + "/legacy-agent.db")
+	if err != nil {
+		t.Fatalf("open repo: %v", err)
+	}
+	defer r.Close()
+	now := time.Now().UnixMilli()
+	if err := r.DB().Exec(`
+		INSERT INTO node(name, secret, server_ip, port, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx)
+		VALUES('legacy-node', 'legacy-node-secret', '10.9.0.2', '40000-40010', ?, ?, 0, '[::]', '[::]', 0)
+	`, now, now).Error; err != nil {
+		t.Fatalf("insert node: %v", err)
+	}
+
+	server := NewServer(r, secret)
+	metrics := make(chan SystemInfo, 4)
+	server.SetNodeMetricHook(func(_ int64, info SystemInfo) { metrics <- info })
+	online := make(chan int64, 1)
+	server.SetNodeOnlineHook(func(id int64) { online <- id })
+	ts := httptest.NewServer(server)
+	defer ts.Close()
+
+	// 旧版 Agent：不带 version 等新参数，消息也没有 type 字段。
+	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/system-info"
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL+"?type=1&secret=legacy-node-secret", nil)
+	if err != nil {
+		t.Fatalf("dial legacy agent: %v", err)
+	}
+	defer conn.Close()
+
+	select {
+	case id := <-online:
+		if id != 1 {
+			t.Fatalf("online node id = %d, want 1", id)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("legacy agent did not mark the node online")
+	}
+
+	legacy := []byte(`{"cpu_usage":31.5,"memory_usage":42,"uptime":12345,"tcp_conns":7}`)
+	if err := conn.WriteMessage(websocket.TextMessage, legacy); err != nil {
+		t.Fatalf("send legacy metric: %v", err)
+	}
+
+	select {
+	case info := <-metrics:
+		if info.CPUUsage != 31.5 || info.Uptime != 12345 {
+			t.Fatalf("legacy metric parsed as %+v", info)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("legacy system-info message did not reach the metric hook")
+	}
+}
