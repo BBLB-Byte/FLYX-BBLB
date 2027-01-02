@@ -37,7 +37,6 @@ import {
   RealtimeNodeMetric,
   formatBytes,
   formatBytesPerSecond,
-  formatDateTime,
   formatTimestamp,
   formatUptime,
   getColorByUsage,
@@ -62,15 +61,6 @@ import {
 } from "@/api";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
 import { Button } from "@/shadcn-bridge/heroui/button";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-} from "@/shadcn-bridge/heroui/modal";
-import { Input } from "@/shadcn-bridge/heroui/input";
-import { Switch } from "@/shadcn-bridge/heroui/switch";
 import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { Chip } from "@/shadcn-bridge/heroui/chip";
 import {
@@ -86,6 +76,8 @@ import {
   type MonitorResultsCache,
 } from "@/pages/node/monitor-results";
 import { useNodeRealtime } from "@/pages/node/use-node-realtime";
+import { MonitorEditModal } from "@/pages/node/monitor-edit-modal";
+import { MonitorResultsModal } from "@/pages/node/monitor-results-modal";
 
 interface MonitorViewProps {
   nodeMap: Map<
@@ -1360,281 +1352,32 @@ export function MonitorView({
         </>
       )}
 
-      <Modal
+      <MonitorResultsModal
         isOpen={resultsModalOpen}
-        scrollBehavior="inside"
-        size="xl"
+        limit={resultsLimit}
+        loading={resultsLoading}
+        monitor={resultsMonitor}
+        nodeMap={nodeMap}
+        results={modalResults}
         onClose={() => {
           setResultsModalOpen(false);
           setResultsMonitorId(null);
         }}
-      >
-        <ModalContent>
-          <ModalHeader
-            closable
-            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="min-w-0">
-              <div className="text-base font-semibold truncate">
-                监控记录
-                {resultsMonitor?.name ? ` - ${resultsMonitor.name}` : ""}
-              </div>
-              {resultsMonitor?.nodeId && resultsMonitor.nodeId > 0 ? (
-                <div className="text-xs text-default-500 truncate">
-                  服务器:{" "}
-                  {nodeMap.get(resultsMonitor.nodeId)?.name ||
-                    resultsMonitor.nodeId}
-                </div>
-              ) : (
-                <div className="text-xs text-default-500 truncate">
-                  面板执行
-                </div>
-              )}
-
-              {modalResults.length > 0 ? (
-                <div className="text-xs text-default-500 truncate">
-                  最新检查:{" "}
-                  <span className="font-mono">
-                    {formatDateTime(modalResults[0].timestamp)}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-            {resultsMonitorId != null ? (
-              <div className="flex shrink-0 items-center gap-2">
-                <Select
-                  className="w-28"
-                  selectedKeys={[String(resultsLimit)]}
-                  onSelectionChange={(keys) => {
-                    const v = Number(Array.from(keys)[0]);
-
-                    if (v > 0) setResultsLimit(v);
-                  }}
-                >
-                  <SelectItem key="20">20条</SelectItem>
-                  <SelectItem key="50">50条</SelectItem>
-                  <SelectItem key="100">100条</SelectItem>
-                  <SelectItem key="200">200条</SelectItem>
-                </Select>
-                <Button
-                  size="sm"
-                  variant="flat"
-                  onPress={() =>
-                    resultsMonitorId != null &&
-                    handleRunMonitor(resultsMonitorId)
-                  }
-                >
-                  <Play className="w-4 h-4 mr-1" />
-                  检查
-                </Button>
-                <Button
-                  isLoading={resultsLoading}
-                  size="sm"
-                  variant="flat"
-                  onPress={() => void loadResultsForModal()}
-                >
-                  <RefreshCw className="w-4 h-4 mr-1" />
-                  刷新
-                </Button>
-              </div>
-            ) : null}
-          </ModalHeader>
-          <ModalBody>
-            {resultsLoading ? (
-              <div className="flex justify-center py-10">
-                <RefreshCw className="w-6 h-6 animate-spin" />
-              </div>
-            ) : modalResults.length > 0 ? (
-              <div className="divide-y divide-divider">
-                {modalResults.map((r) => (
-                  <div key={r.id} className="py-2">
-                    <div className="flex items-center gap-2 text-sm">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${r.success === 1 ? "bg-success" : "bg-danger"}`}
-                        title={r.success === 1 ? "成功" : "失败"}
-                      />
-                      <span className="font-mono text-xs text-default-600">
-                        {formatDateTime(r.timestamp)}
-                      </span>
-                      <span className="ml-auto font-mono text-xs">
-                        {Number.isFinite(r.latencyMs)
-                          ? `${r.latencyMs.toFixed(0)}ms`
-                          : "-"}
-                      </span>
-                      <span
-                        className={`w-8 text-right text-xs ${r.success === 1 ? "text-default-500" : "text-danger"}`}
-                      >
-                        {r.success === 1 ? "成功" : "失败"}
-                      </span>
-                    </div>
-                    {r.errorMessage && (
-                      <div className="mt-0.5 break-all pl-4 text-xs text-danger">
-                        {r.errorMessage}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-10 text-default-500">
-                暂无监控记录
-              </div>
-            )}
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-
-      <Modal isOpen={editModalOpen} onClose={() => setEditModalOpen(false)}>
-        <ModalContent>
-          <ModalHeader>{editingMonitor ? "编辑监控" : "添加监控"}</ModalHeader>
-          <ModalBody className="space-y-4">
-            <Input
-              label="名称"
-              placeholder="例如: Google DNS"
-              value={monitorForm.name}
-              onChange={(e) =>
-                setMonitorForm((f) => ({ ...f, name: e.target.value }))
-              }
-            />
-            <Select
-              label="类型"
-              selectedKeys={[monitorForm.type]}
-              onSelectionChange={(keys) => {
-                const nextType = Array.from(keys)[0] as "tcp" | "icmp";
-
-                setMonitorForm((f) => {
-                  let nextNodeId = f.nodeId;
-
-                  if (nextType === "icmp" && (!nextNodeId || nextNodeId <= 0)) {
-                    nextNodeId = onlineNodes.length > 0 ? onlineNodes[0].id : 0;
-                  }
-
-                  return {
-                    ...f,
-                    type: nextType,
-                    nodeId: nextNodeId,
-                  };
-                });
-              }}
-            >
-              <SelectItem key="tcp">TCP</SelectItem>
-              <SelectItem key="icmp">ICMP Ping</SelectItem>
-            </Select>
-            <Input
-              label="目标"
-              placeholder={
-                monitorForm.type === "icmp"
-                  ? "例如: 8.8.8.8 或 1.1.1.1"
-                  : "例如: 8.8.8.8:53"
-              }
-              value={monitorForm.target}
-              onChange={(e) =>
-                setMonitorForm((f) => ({ ...f, target: e.target.value }))
-              }
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <Input
-                description={`最小 ${resolvedServiceMonitorLimits.minIntervalSec}s（扫描周期 ${resolvedServiceMonitorLimits.checkerScanIntervalSec}s）`}
-                errorMessage={
-                  monitorForm.intervalSec <
-                  resolvedServiceMonitorLimits.minIntervalSec
-                    ? `不能小于 ${resolvedServiceMonitorLimits.minIntervalSec}s`
-                    : undefined
-                }
-                isInvalid={
-                  monitorForm.intervalSec <
-                  resolvedServiceMonitorLimits.minIntervalSec
-                }
-                label="检查间隔(秒)"
-                type="number"
-                value={String(monitorForm.intervalSec)}
-                onChange={(e) =>
-                  setMonitorForm((f) => ({
-                    ...f,
-                    intervalSec:
-                      Number(e.target.value) ||
-                      resolvedServiceMonitorLimits.defaultIntervalSec,
-                  }))
-                }
-              />
-              <Input
-                description={`范围 ${resolvedServiceMonitorLimits.minTimeoutSec}-${resolvedServiceMonitorLimits.maxTimeoutSec}s`}
-                errorMessage={
-                  monitorForm.timeoutSec <
-                    resolvedServiceMonitorLimits.minTimeoutSec ||
-                  monitorForm.timeoutSec >
-                    resolvedServiceMonitorLimits.maxTimeoutSec
-                    ? `需在 ${resolvedServiceMonitorLimits.minTimeoutSec}-${resolvedServiceMonitorLimits.maxTimeoutSec}s 范围内`
-                    : undefined
-                }
-                isInvalid={
-                  monitorForm.timeoutSec <
-                    resolvedServiceMonitorLimits.minTimeoutSec ||
-                  monitorForm.timeoutSec >
-                    resolvedServiceMonitorLimits.maxTimeoutSec
-                }
-                label="超时时间(秒)"
-                type="number"
-                value={String(monitorForm.timeoutSec)}
-                onChange={(e) =>
-                  setMonitorForm((f) => ({
-                    ...f,
-                    timeoutSec:
-                      Number(e.target.value) ||
-                      resolvedServiceMonitorLimits.defaultTimeoutSec,
-                  }))
-                }
-              />
-            </div>
-            <Select
-              label="执行服务器"
-              selectedKeys={
-                monitorForm.type === "icmp"
-                  ? monitorForm.nodeId
-                    ? [String(monitorForm.nodeId)]
-                    : []
-                  : monitorForm.nodeId
-                    ? [String(monitorForm.nodeId)]
-                    : ["0"]
-              }
-              onSelectionChange={(keys) =>
-                setMonitorForm((f) => ({
-                  ...f,
-                  nodeId: Number(Array.from(keys)[0]),
-                }))
-              }
-            >
-              {monitorForm.type !== "icmp" && (
-                <SelectItem key="0">面板执行</SelectItem>
-              )}
-              {onlineNodes.map((node) => (
-                <SelectItem key={String(node.id)}>{node.name}</SelectItem>
-              ))}
-            </Select>
-            <div className="flex items-center gap-2">
-              <Switch
-                isSelected={monitorForm.enabled}
-                onValueChange={(v) =>
-                  setMonitorForm((f) => ({ ...f, enabled: v }))
-                }
-              />
-              <span className="text-sm">启用</span>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="light" onPress={() => setEditModalOpen(false)}>
-              取消
-            </Button>
-            <Button
-              color="primary"
-              isLoading={submitLoading}
-              onPress={handleSubmitMonitor}
-            >
-              {editingMonitor ? "更新" : "创建"}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        onLimitChange={setResultsLimit}
+        onRefresh={() => void loadResultsForModal()}
+        onRun={(monitorId) => void handleRunMonitor(monitorId)}
+      />
+      <MonitorEditModal
+        editing={Boolean(editingMonitor)}
+        form={monitorForm}
+        isOpen={editModalOpen}
+        limits={resolvedServiceMonitorLimits}
+        onlineNodes={onlineNodes}
+        setForm={setMonitorForm}
+        submitting={submitLoading}
+        onClose={() => setEditModalOpen(false)}
+        onSubmit={handleSubmitMonitor}
+      />
     </div>
   );
 }
