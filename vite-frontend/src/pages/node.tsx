@@ -61,7 +61,7 @@ import {
   SelectionBar,
   ViewModeSwitch,
 } from "@/components/page-kit";
-import { GroupHeader, groupItems, useCollapsed } from "@/components/group";
+import { GroupHeader, useCollapsed } from "@/components/group";
 import { getRemoteSyncErrorMessage } from "@/pages/node/display";
 import { NodeTuneModal } from "@/pages/node/tune-modal";
 import { NodeBillingModal } from "@/pages/node/billing-modal";
@@ -93,11 +93,15 @@ import {
   NodeFilterMode,
 } from "@/pages/node/types";
 import {
-  getNodeReminderEnabled,
   getNodeExpiryMeta,
   mergeNodeRealtimeState,
 } from "@/pages/node/helpers";
 import { NodeFormModal } from "@/pages/node/node-form-modal";
+import {
+  validateIpv4Literal,
+  validateIpv6Literal,
+  validateNodeForm,
+} from "@/pages/node/validation";
 import {
   BatchDeleteNodesModal,
   DeleteNodeModal,
@@ -113,9 +117,6 @@ import { NodeRow } from "@/pages/node/node-row";
 import {
   NodeCard,
   NodeTable,
-  getNodeMonthBytes,
-  getNodePrimaryLatencyMs,
-  nodeNeedsAttention,
   type NodeBizCount,
   type NodeGroupMode,
   type NodeSortMode,
@@ -123,25 +124,9 @@ import {
   type NodeViewCallbacks,
   type NodeViewMode,
 } from "@/pages/node/node-views";
-import { nodeRegionLabel } from "@/pages/node/region";
 import { formatSpeed, formatUptime, formatFlow } from "@/pages/node/format";
 import { useWideNodeLayout } from "@/pages/node/use-wide-node-layout";
-
-// IPv4/IPv6 格式验证（仅用于判定地址族）
-const ipv4Regex =
-  /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const ipv6Regex =
-  /^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
-
-const validateIpv4Literal = (ip: string): boolean => ipv4Regex.test(ip.trim());
-const validateIpv6Literal = (ip: string): boolean => ipv6Regex.test(ip.trim());
-
-// Hostname/domain validation (no scheme/port)
-const hostnameRegex =
-  /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*$/;
-
-// The 分组 filter value for servers without a group.
-const NO_GROUP = "\u0000";
+import { NO_GROUP, useNodeListModel } from "@/pages/node/use-node-list-model";
 
 const PAGE = "node";
 const MOUSE_SENSOR_OPTIONS = { activationConstraint: { distance: 8 } };
@@ -565,151 +550,9 @@ export default function NodePage({
     active,
   );
 
-  const validateHostname = (host: string): boolean => {
-    const v = host.trim();
-
-    if (!v) return false;
-    if (v === "localhost") return true;
-
-    return hostnameRegex.test(v);
-  };
-
-  // 验证端口格式：支持 80,443,100-600
-  const validatePort = (
-    portStr: string,
-  ): { valid: boolean; error?: string } => {
-    if (!portStr || !portStr.trim()) {
-      return { valid: false, error: "请输入端口" };
-    }
-
-    const trimmed = portStr.trim();
-    const parts = trimmed
-      .split(",")
-      .map((p) => p.trim())
-      .filter((p) => p);
-
-    if (parts.length === 0) {
-      return { valid: false, error: "请输入有效的端口" };
-    }
-
-    for (const part of parts) {
-      // 检查是否是端口范围 (如 100-600)
-      if (part.includes("-")) {
-        const range = part.split("-").map((p) => p.trim());
-
-        if (range.length !== 2) {
-          return { valid: false, error: `端口范围格式错误: ${part}` };
-        }
-
-        const start = parseInt(range[0]);
-        const end = parseInt(range[1]);
-
-        if (isNaN(start) || isNaN(end)) {
-          return { valid: false, error: `端口必须是数字: ${part}` };
-        }
-
-        if (start < 1 || start > 65535 || end < 1 || end > 65535) {
-          return {
-            valid: false,
-            error: `端口范围必须在 1-65535 之间: ${part}`,
-          };
-        }
-
-        if (start >= end) {
-          return { valid: false, error: `起始端口必须小于结束端口: ${part}` };
-        }
-      } else {
-        // 单个端口
-        const port = parseInt(part);
-
-        if (isNaN(port)) {
-          return { valid: false, error: `端口必须是数字: ${part}` };
-        }
-
-        if (port < 1 || port > 65535) {
-          return { valid: false, error: `端口必须在 1-65535 之间: ${part}` };
-        }
-      }
-    }
-
-    return { valid: true };
-  };
-
   // 表单验证
   const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    if (!form.name.trim()) {
-      newErrors.name = "请输入服务器名称";
-    } else if (form.name.trim().length < 2) {
-      newErrors.name = "服务器名称长度至少2位";
-    } else if (form.name.trim().length > 50) {
-      newErrors.name = "服务器名称长度不能超过50位";
-    }
-
-    if (
-      (form.renewalCycle && !form.expiryTime) ||
-      (!form.renewalCycle && form.expiryTime)
-    ) {
-      newErrors.expiryTime = "付款周期和到期时间要一起填";
-    }
-    if (form.price.trim() && !(Number(form.price) >= 0)) {
-      newErrors.price = "请填写数字";
-    }
-    if (form.trafficGuard && !(Number(form.trafficQuotaGb) > 0)) {
-      newErrors.trafficQuotaGb = tr("开启超额自动暂停前请填写每月额度");
-    }
-    const resetDay = Number(form.trafficResetDay || 1);
-
-    if (!(resetDay >= 1 && resetDay <= 31)) {
-      newErrors.trafficResetDay = "填 1 到 31";
-    }
-    for (const key of ["correctUpGb", "correctDownGb"] as const) {
-      if (form[key].trim() && !(Number(form[key]) >= 0)) {
-        newErrors[key] = "请填写数字";
-      }
-    }
-
-    const v4 = form.serverIpV4.trim();
-    const v6 = form.serverIpV6.trim();
-    const host = form.serverHost.trim();
-
-    if (v4 && !validateIpv4Literal(v4)) {
-      newErrors.serverIpV4 = "请输入有效的IPv4地址";
-    }
-    if (v6 && !validateIpv6Literal(v6)) {
-      newErrors.serverIpV6 = "请输入有效的IPv6地址";
-    }
-    if (host && !validateHostname(host)) {
-      newErrors.serverHost = "请输入有效的域名/主机名";
-    }
-
-    const portValidation = validatePort(form.port);
-
-    if (!portValidation.valid) {
-      newErrors.port = portValidation.error || "端口格式错误";
-    }
-
-    if (form.forwardMode === "nftables") {
-      if (!form.sshHost.trim()) {
-        newErrors.sshHost = "请输入 SSH 主机";
-      }
-      const sshPort = Number(form.sshPort);
-
-      if (!Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) {
-        newErrors.sshPort = "SSH 端口必须为 1-65535";
-      }
-      if (!form.sshUsername.trim()) {
-        newErrors.sshUsername = "请输入 SSH 用户名";
-      }
-      if (form.sshAuthType === "password") {
-        if (!isEdit && !form.sshPassword.trim()) {
-          newErrors.sshPassword = "请输入 SSH 密码";
-        }
-      } else if (!isEdit && !form.sshPrivateKey.trim()) {
-        newErrors.sshPrivateKey = "请输入 SSH 私钥";
-      }
-    }
+    const newErrors = validateNodeForm(form, isEdit, tr);
 
     setErrors(newErrors);
 
@@ -1376,337 +1219,40 @@ export default function NodePage({
     useSensor(KeyboardSensor, KEYBOARD_SENSOR_OPTIONS),
   );
 
-  const nodeExpiryStats = useMemo(() => {
-    return nodeList.reduce(
-      (acc, node) => {
-        if (node.isRemote === 1) {
-          return acc;
-        }
-
-        const meta = getNodeExpiryMeta(node.expiryTime, node.renewalCycle);
-
-        if (meta.state === "expired") acc.expired += 1;
-        if (meta.state === "expiringSoon") acc.expiringSoon += 1;
-        if (getNodeReminderEnabled(node)) {
-          acc.withExpiry += 1;
-        }
-
-        return acc;
-      },
-      { expired: 0, expiringSoon: 0, withExpiry: 0 },
-    );
-  }, [nodeList]);
-
-  // 根据排序顺序获取服务器列表
-  const sortedNodes = useMemo((): Node[] => {
-    if (!nodeList || nodeList.length === 0) return [];
-
-    const sortedByDb = [...nodeList].sort((a, b) => {
-      const aInx = a.inx ?? 0;
-      const bInx = b.inx ?? 0;
-
-      return aInx - bInx;
-    });
-
-    // 如果数据库中没有排序信息，则使用本地存储的顺序
-    if (
-      nodeOrder &&
-      nodeOrder.length > 0 &&
-      sortedByDb.every((n) => n.inx === undefined || n.inx === 0)
-    ) {
-      const nodeMap = new Map(nodeList.map((n) => [n.id, n] as const));
-      const localSorted: Node[] = [];
-
-      nodeOrder.forEach((id) => {
-        const node = nodeMap.get(id);
-
-        if (node) localSorted.push(node);
-      });
-
-      nodeList.forEach((node) => {
-        if (!nodeOrder.includes(node.id)) {
-          localSorted.push(node);
-        }
-      });
-
-      return localSorted;
-    }
-
-    return sortedByDb;
-  }, [nodeList, nodeOrder]);
-
-  const filterNodesByKeyword = useCallback((nodes: Node[], keyword: string) => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-
-    if (!normalizedKeyword) {
-      return nodes;
-    }
-
-    return nodes.filter(
-      (node) =>
-        (node.name && node.name.toLowerCase().includes(normalizedKeyword)) ||
-        (node.remark &&
-          node.remark.toLowerCase().includes(normalizedKeyword)) ||
-        (node.serverIp &&
-          node.serverIp.toLowerCase().includes(normalizedKeyword)) ||
-        (node.serverIpV4 &&
-          node.serverIpV4.toLowerCase().includes(normalizedKeyword)) ||
-        (node.serverIpV6 &&
-          node.serverIpV6.toLowerCase().includes(normalizedKeyword)),
-    );
-  }, []);
-
-  const localNodes = useMemo(
-    () => sortedNodes.filter((node) => node.isRemote !== 1),
-    [sortedNodes],
-  );
-
-  const remoteNodes = useMemo(
-    () => sortedNodes.filter((node) => node.isRemote === 1),
-    [sortedNodes],
-  );
-
-  const filteredLocalNodes = useMemo(() => {
-    const keywordFiltered = filterNodesByKeyword(
-      localNodes,
-      localSearchKeyword,
-    ).filter((n) => {
-      if (
-        groupFilter &&
-        (groupFilter === NO_GROUP
-          ? Boolean(n.group?.trim())
-          : n.group?.trim() !== groupFilter)
-      ) {
-        return false;
-      }
-      if (statusFilter === "online" && n.connectionStatus !== "online") {
-        return false;
-      }
-      if (statusFilter === "offline" && n.connectionStatus === "online") {
-        return false;
-      }
-      if (
-        statusFilter === "attention" &&
-        !nodeNeedsAttention(n, monthTraffic[String(n.id)])
-      ) {
-        return false;
-      }
-
-      return true;
-    });
-
-    if (nodeFilterMode === "all") {
-      return keywordFiltered;
-    }
-
-    return keywordFiltered.filter((node) => {
-      const expiryMeta = getNodeExpiryMeta(node.expiryTime, node.renewalCycle);
-
-      switch (nodeFilterMode) {
-        case "expiringSoon":
-          return expiryMeta.state === "expiringSoon";
-        case "expired":
-          return expiryMeta.state === "expired";
-        case "withExpiry":
-          return getNodeReminderEnabled(node);
-        default:
-          return true;
-      }
-    });
-  }, [
-    filterNodesByKeyword,
+  const {
+    nodeExpiryStats,
     localNodes,
+    currentSearchKeyword,
+    setCurrentSearchKeyword,
+    displayNodes,
+    localSummary,
+    canBatchUpgrade,
+    canUseExpiryFilter,
+    isDisplayFiltered,
+    nodeDisplayGroups,
+    isGroupedDisplay,
+    nodeGroupCollapseIds,
+    allNodeGroupsCollapsed,
+    sortableNodeIds,
+  } = useNodeListModel({
+    nodeList,
+    nodeOrder,
+    activeTab,
     localSearchKeyword,
+    remoteSearchKeyword,
     nodeFilterMode,
     groupFilter,
     statusFilter,
-    monthTraffic,
-  ]);
-
-  const filteredRemoteNodes = useMemo(
-    () => filterNodesByKeyword(remoteNodes, remoteSearchKeyword),
-    [filterNodesByKeyword, remoteNodes, remoteSearchKeyword],
-  );
-
-  const currentSearchKeyword =
-    activeTab === "remote" ? remoteSearchKeyword : localSearchKeyword;
-
-  const setCurrentSearchKeyword =
-    activeTab === "remote" ? setRemoteSearchKeyword : setLocalSearchKeyword;
-
-  const displayNodes = useMemo(() => {
-    const base =
-      activeTab === "remote" ? filteredRemoteNodes : filteredLocalNodes;
-
-    if (sortMode === "manual") return base;
-    const copy = [...base];
-
-    copy.sort((a, b) => {
-      switch (sortMode) {
-        case "cpu_desc":
-          return (
-            (b.connectionStatus === "online"
-              ? (b.systemInfo?.cpuUsage ?? -1)
-              : -2) -
-            (a.connectionStatus === "online"
-              ? (a.systemInfo?.cpuUsage ?? -1)
-              : -2)
-          );
-        case "mem_desc":
-          return (
-            (b.connectionStatus === "online"
-              ? (b.systemInfo?.memoryUsage ?? -1)
-              : -2) -
-            (a.connectionStatus === "online"
-              ? (a.systemInfo?.memoryUsage ?? -1)
-              : -2)
-          );
-        case "traffic_desc":
-          return (
-            getNodeMonthBytes(monthTraffic[String(b.id)]) -
-            getNodeMonthBytes(monthTraffic[String(a.id)])
-          );
-        case "latency_asc": {
-          const la = getNodePrimaryLatencyMs(a) ?? Number.POSITIVE_INFINITY;
-          const lb = getNodePrimaryLatencyMs(b) ?? Number.POSITIVE_INFINITY;
-
-          return la - lb;
-        }
-        case "expiry_asc": {
-          const ea =
-            a.expiryTime && a.expiryTime > 0
-              ? (getNodeExpiryMeta(a.expiryTime, a.renewalCycle).nextDueTime ??
-                Number.POSITIVE_INFINITY)
-              : Number.POSITIVE_INFINITY;
-          const eb =
-            b.expiryTime && b.expiryTime > 0
-              ? (getNodeExpiryMeta(b.expiryTime, b.renewalCycle).nextDueTime ??
-                Number.POSITIVE_INFINITY)
-              : Number.POSITIVE_INFINITY;
-
-          return ea - eb;
-        }
-        case "name_asc":
-          return a.name.localeCompare(b.name, "zh-CN");
-        default:
-          return 0;
-      }
-    });
-
-    return copy;
-  }, [
-    activeTab,
-    filteredLocalNodes,
-    filteredRemoteNodes,
     sortMode,
+    groupMode,
+    viewMode,
     monthTraffic,
-  ]);
-
-  const localSummary = useMemo(() => {
-    let online = 0;
-    let offline = 0;
-    let attention = 0;
-    let totalUp = 0;
-    let totalDown = 0;
-    let totalMonthBytes = 0;
-    let totalTunnels = 0;
-
-    for (const n of localNodes) {
-      const m = monthTraffic[String(n.id)];
-
-      if (n.connectionStatus === "online") {
-        online++;
-        const info = n.systemInfo;
-
-        if (info) {
-          totalUp += info.netOutSpeed ?? info.uploadSpeed ?? 0;
-          totalDown += info.netInSpeed ?? info.downloadSpeed ?? 0;
-        }
-      } else {
-        offline++;
-      }
-      if (nodeNeedsAttention(n, m)) attention++;
-      totalMonthBytes += getNodeMonthBytes(m);
-      const biz = bizCounts.get(n.id);
-
-      if (biz) {
-        totalTunnels += biz.tunnels;
-      }
-    }
-
-    return {
-      total: localNodes.length,
-      online,
-      offline,
-      attention,
-      totalUp,
-      totalDown,
-      totalMonthBytes,
-      totalTunnels,
-    };
-  }, [localNodes, monthTraffic, bizCounts]);
-
-  const canBatchUpgrade = true;
-  const canUseExpiryFilter = true;
-  const hasKeywordSearch = currentSearchKeyword.trim().length > 0;
-  const hasActiveFilters =
-    nodeFilterMode !== "all" ||
-    (activeTab === "local" && statusFilter !== "all");
-  const isDisplayFiltered =
-    hasKeywordSearch ||
-    (canUseExpiryFilter && hasActiveFilters) ||
-    (activeTab === "local" && groupFilter !== "") ||
-    sortMode !== "manual" ||
-    (activeTab === "local" && groupMode !== "none");
-
-  const nodeDisplayGroups = useMemo(() => {
-    if (activeTab !== "local" || groupMode === "none") return [];
-
-    return groupItems(
-      displayNodes,
-      (n) => {
-        if (groupMode === "region") {
-          const code = (n.region || n.regionDetected || "").trim();
-
-          return code || "__unknown__";
-        }
-
-        return n.group?.trim() || "__ungrouped__";
-      },
-      (key) => {
-        if (groupMode === "region") {
-          return key === "__unknown__"
-            ? tr("未设置地区")
-            : nodeRegionLabel(key);
-        }
-
-        return key === "__ungrouped__" ? tr("未分组") : key;
-      },
-    ).sort((a, b) => {
-      const aEmpty = a.key.startsWith("__") ? 1 : 0;
-      const bEmpty = b.key.startsWith("__") ? 1 : 0;
-
-      return aEmpty - bEmpty || a.title.localeCompare(b.title, "zh-CN");
-    });
-  }, [activeTab, displayNodes, groupMode, tr]);
-
-  const isGroupedDisplay =
-    activeTab === "local" &&
-    groupMode !== "none" &&
-    viewMode !== "table" &&
-    nodeDisplayGroups.length > 0;
-
-  const nodeGroupCollapseIds = nodeDisplayGroups.map(
-    (g) => `node:${groupMode}:${g.key}`,
-  );
-  const allNodeGroupsCollapsed =
-    nodeGroupCollapseIds.length > 0 &&
-    nodeGroupCollapseIds.every((id) => isGroupCollapsed(id));
-
-  const sortableNodeIds = useMemo(
-    () => displayNodes.map((n) => n.id),
-    [displayNodes],
-  );
+    bizCounts,
+    tr,
+    isGroupCollapsed,
+    setLocalSearchKeyword,
+    setRemoteSearchKeyword,
+  });
 
   const wide = useWideNodeLayout();
   const handleOpenTunnels = useCallback(
