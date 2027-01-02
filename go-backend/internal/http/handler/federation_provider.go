@@ -12,7 +12,6 @@ import (
 
 	"go-backend/internal/http/response"
 	"go-backend/internal/store/repo"
-	"go-backend/internal/ws"
 )
 
 type federationRuntimeReservePortRequest struct {
@@ -413,65 +412,6 @@ func (h *Handler) federationRuntimeReleaseRole(w http.ResponseWriter, r *http.Re
 	}
 
 	response.WriteJSON(w, response.OKEmpty())
-}
-
-func (h *Handler) federationRuntimeDiagnose(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("Invalid method"))
-		return
-	}
-
-	token := extractBearerToken(r)
-	share, err := h.repo.GetPeerShareByToken(token)
-	if err != nil || share == nil {
-		response.WriteJSON(w, response.Err(401, "Unauthorized"))
-		return
-	}
-
-	var req federationRuntimeDiagnoseRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("Invalid JSON"))
-		return
-	}
-
-	req.IP = strings.TrimSpace(req.IP)
-	if req.IP == "" || req.Port <= 0 || req.Port > 65535 {
-		response.WriteJSON(w, response.ErrDefault("Invalid target"))
-		return
-	}
-	if req.Count <= 0 {
-		req.Count = 4
-	}
-	if req.Timeout <= 0 || req.Timeout > int(diagnosisCommandTimeout/time.Millisecond) {
-		req.Timeout = int(diagnosisCommandTimeout / time.Millisecond)
-	}
-	commandTimeout := time.Duration(req.Timeout) * time.Millisecond
-	if commandTimeout <= 0 || commandTimeout > diagnosisCommandTimeout {
-		commandTimeout = diagnosisCommandTimeout
-	}
-
-	data := map[string]interface{}{
-		"ip":      req.IP,
-		"port":    req.Port,
-		"count":   req.Count,
-		"timeout": req.Timeout,
-	}
-	var res ws.CommandResult
-	if isUDPBasedProtocol(req.Protocol) {
-		res, err = h.sendNodeCommandWithTimeout(share.NodeID, "UdpPing", data, commandTimeout, false, false)
-	} else {
-		res, err = h.sendTCPPing(share.NodeID, data, commandTimeout)
-	}
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	if res.Data == nil {
-		response.WriteJSON(w, response.ErrDefault("Node did not return diagnosis data"))
-		return
-	}
-
-	response.WriteJSON(w, response.OK(res.Data))
 }
 
 func (h *Handler) federationRuntimeCommand(w http.ResponseWriter, r *http.Request) {

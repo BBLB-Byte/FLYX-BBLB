@@ -1,12 +1,10 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -48,87 +46,6 @@ type federationTunnelRequest struct {
 type nodeImportRequest struct {
 	RemoteURL string `json:"remoteUrl"`
 	Token     string `json:"token"`
-}
-
-func (h *Handler) nodeImport(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("Invalid method"))
-		return
-	}
-
-	var req nodeImportRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("Invalid JSON"))
-		return
-	}
-
-	if req.RemoteURL == "" || req.Token == "" {
-		response.WriteJSON(w, response.ErrDefault("Remote URL and Token are required"))
-		return
-	}
-	rURL, err := url.Parse(req.RemoteURL)
-	if err != nil || (rURL.Scheme != "http" && rURL.Scheme != "https") {
-		response.WriteJSON(w, response.ErrDefault("Invalid Remote URL format"))
-		return
-	}
-	if err := IsSafeRemoteAddr(rURL.Host); err != nil {
-		response.WriteJSON(w, response.Err(403, "禁止将远程服务器地址设置为内部网络"))
-		return
-	}
-
-	domainCfg, _ := h.repo.GetConfigByName("panel_domain")
-	localDomain := ""
-	if domainCfg != nil {
-		localDomain = domainCfg.Value
-	}
-
-	fc := client.NewFederationClient()
-	info, err := fc.Connect(req.RemoteURL, req.Token, localDomain)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, "Failed to connect: "+err.Error()))
-		return
-	}
-
-	// Prepare config json for local storage (metadata about limits)
-	configData := map[string]interface{}{
-		"shareId":        info.ShareID,
-		"maxBandwidth":   info.MaxBandwidth,
-		"currentFlow":    info.CurrentFlow,
-		"expiryTime":     info.ExpiryTime,
-		"portRangeStart": info.PortRangeStart,
-		"portRangeEnd":   info.PortRangeEnd,
-	}
-	configBytes, _ := json.Marshal(configData)
-
-	portRange := "0"
-	if info.PortRangeStart > 0 && info.PortRangeEnd >= info.PortRangeStart {
-		portRange = fmt.Sprintf("%d-%d", info.PortRangeStart, info.PortRangeEnd)
-	}
-
-	inx := h.repo.NextIndex("node")
-	now := time.Now().UnixMilli()
-	primaryIP, serverIPV4, serverIPV6 := resolveRemoteNodeAddresses(info.ServerIP, info.ServerIPV4, info.ServerIPV6)
-
-	if err = h.repo.CreateRemoteNode(
-		fmt.Sprintf("%s (Remote)", info.NodeName),
-		randomToken(16),
-		primaryIP,
-		serverIPV4,
-		serverIPV6,
-		strings.TrimSpace(info.ExtraIPs),
-		portRange,
-		now,
-		info.Status,
-		inx,
-		req.RemoteURL,
-		req.Token,
-		string(configBytes),
-	); err != nil {
-		response.WriteJSON(w, response.Err(-2, "Database error: "+err.Error()))
-		return
-	}
-
-	response.WriteJSON(w, response.OKEmpty())
 }
 
 func (h *Handler) federationTunnelCreate(w http.ResponseWriter, r *http.Request) {

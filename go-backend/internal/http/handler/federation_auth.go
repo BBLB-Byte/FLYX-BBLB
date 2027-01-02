@@ -113,43 +113,6 @@ func isFederationCleanupRequest(r *http.Request) bool {
 	}
 }
 
-func (h *Handler) federationConnect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("Invalid method"))
-		return
-	}
-
-	token := extractBearerToken(r)
-	share, err := h.repo.GetPeerShareByToken(token)
-	if err != nil || share == nil {
-		response.WriteJSON(w, response.Err(401, "Unauthorized"))
-		return
-	}
-
-	nodeInfo, err := h.repo.GetNodeBasicInfo(share.NodeID)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, "Node not found"))
-		return
-	}
-
-	response.WriteJSON(w, response.OK(map[string]interface{}{
-		"shareId":        share.ID,
-		"shareName":      share.Name,
-		"nodeId":         share.NodeID,
-		"nodeName":       nodeInfo.Name,
-		"serverIp":       nodeInfo.ServerIP,
-		"serverIpV4":     nodeInfo.ServerIPV4,
-		"serverIpV6":     nodeInfo.ServerIPV6,
-		"extraIPs":       nodeInfo.ExtraIPs,
-		"status":         nodeInfo.Status,
-		"maxBandwidth":   share.MaxBandwidth,
-		"currentFlow":    share.CurrentFlow,
-		"expiryTime":     share.ExpiryTime,
-		"portRangeStart": share.PortRangeStart,
-		"portRangeEnd":   share.PortRangeEnd,
-	}))
-}
-
 func extractBearerToken(r *http.Request) string {
 	authHeader := r.Header.Get("Authorization")
 	parts := strings.Split(authHeader, " ")

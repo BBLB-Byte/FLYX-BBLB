@@ -136,24 +136,6 @@ func (h *Handler) respondSubTraffic(w http.ResponseWriter, s *model.Subscription
 	response.WriteJSON(w, response.OK(view))
 }
 
-func (h *Handler) subscriptionTraffic(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req subTrafficRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	s, err := h.repo.GetSubscription(req.ID)
-	if err != nil || s == nil {
-		response.WriteJSON(w, response.ErrDefault("订阅不存在"))
-		return
-	}
-	h.respondSubTraffic(w, s, req)
-}
-
 // userSubscriptionTraffic is the same history for one of the caller's own
 // subscriptions.
 func (h *Handler) userSubscriptionTraffic(w http.ResponseWriter, r *http.Request) {

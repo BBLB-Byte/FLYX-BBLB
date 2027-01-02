@@ -139,23 +139,6 @@ func (h *Handler) forwardUsesSharedEntryPort(forwardID, tunnelID int64, port int
 	return true
 }
 
-func (h *Handler) inboundRelayList(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		InboundID int64 `json:"inboundId"`
-	}
-	_ = decodeJSON(r.Body, &req)
-	views, err := h.relayViews(req.InboundID)
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OK(views))
-}
-
 // relayTarget decides where the relay forward dials: the inbound's local
 // address when a tunnel exits on the landing node itself, otherwise the
 // landing node's public address (port forwards, and tunnels exiting on
@@ -203,103 +186,6 @@ func (h *Handler) relayTarget(row *model.NodeInbound, tunnel *tunnelRecord) (str
 		return "", errors.New("节点没有可用地址")
 	}
 	return net.JoinHostPort(strings.Trim(host, "[]"), port), nil
-}
-
-func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		InboundID        int64    `json:"inboundId"`
-		TunnelID         int64    `json:"tunnelId"`
-		InPort           int      `json:"inPort"`
-		Name             string   `json:"name"`
-		ShareHost        string   `json:"shareHost"`
-		SubscriptionRate *float64 `json:"subscriptionRate,omitempty"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	userID, _, err := userRoleFromRequest(r)
-	if err != nil {
-		response.WriteJSON(w, response.Err(401, "无效的token或token已过期"))
-		return
-	}
-	row, err := h.repo.GetNodeInbound(req.InboundID)
-	if err != nil || row == nil {
-		response.WriteJSON(w, response.ErrDefault("入站不存在"))
-		return
-	}
-	tunnel, err := h.getTunnelRecord(req.TunnelID)
-	if err != nil || tunnel == nil {
-		response.WriteJSON(w, response.ErrDefault("隧道不存在"))
-		return
-	}
-	if tunnel.Status != 1 {
-		response.WriteJSON(w, response.ErrDefault("隧道已禁用"))
-		return
-	}
-	rate := subscriptionRate(nil, req.SubscriptionRate)
-	if rate != nil {
-		if err := h.checkRelayRate(row, 0, rate); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
-	}
-	remoteAddr, err := h.relayTarget(row, tunnel)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-
-	tunnelName, _ := h.repo.GetTunnelName(tunnel.ID)
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = fmt.Sprintf("%s → %s", firstNonEmpty(tunnelName, "中转"), row.Name)
-	}
-	if len([]rune(name)) > 100 {
-		response.WriteJSON(w, response.ErrDefault("名称不超过 100 字"))
-		return
-	}
-	shareHost := strings.TrimSpace(req.ShareHost)
-	if len(shareHost) > 255 {
-		response.WriteJSON(w, response.ErrDefault("分享地址过长"))
-		return
-	}
-	if err := h.validateRelayShareHost(row, tunnel.ID, shareHost); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-
-	ppSend := 0
-	if row.AcceptProxyProtocol == 1 {
-		ppSend = relayProxyProtocolVersion
-	}
-	forwardID, err := h.createRelayForward(userID, name, tunnel, remoteAddr, req.InPort, ppSend)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	rel := &model.NodeInboundRelay{
-		InboundID:        row.ID,
-		ForwardID:        forwardID,
-		Name:             name,
-		ShareHost:        shareHost,
-		SubscriptionRate: rate,
-		Managed:          1,
-		CreatedTime:      time.Now().UnixMilli(),
-	}
-	if err := h.repo.CreateInboundRelay(rel); err != nil {
-		if fwd, ferr := h.getForwardRecord(forwardID); ferr == nil && fwd != nil {
-			_ = h.removeForwardWithServices(fwd)
-		}
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	h.refreshRelayKernel(row.ID, rate != nil)
-	response.WriteJSON(w, response.OK(map[string]interface{}{"id": rel.ID, "forwardId": forwardID}))
 }
 
 // validateRelayShareHost rejects a relay share host that is the landing
@@ -518,32 +404,6 @@ func (h *Handler) inboundRelayUpdate(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, response.OKEmpty())
 }
 
-func (h *Handler) inboundRelayDelete(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID    int64 `json:"id"`
-		Force bool  `json:"force"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil || req.ID <= 0 {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	rel, err := h.repo.GetInboundRelay(req.ID)
-	if err != nil || rel == nil {
-		response.WriteJSON(w, response.ErrDefault("中转不存在"))
-		return
-	}
-	if err := h.removeRelay(rel, req.Force); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	h.refreshRelayKernel(rel.InboundID, rel.SubscriptionRate != nil)
-	response.WriteJSON(w, response.OKEmpty())
-}
-
 func (h *Handler) removeRelay(rel *model.NodeInboundRelay, force bool) error {
 	if rel.Managed == 1 {
 		if fwd, err := h.getForwardRecord(rel.ForwardID); err == nil && fwd != nil {
@@ -657,33 +517,6 @@ func (h *Handler) inboundEndpointsForUser(rows []model.NodeInbound, user *kernel
 		}
 	}
 	return endpoints, kinds
-}
-
-func (h *Handler) inboundShare(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	row, err := h.repo.GetNodeInbound(id)
-	if err != nil || row == nil {
-		response.WriteJSON(w, response.ErrDefault("入站不存在"))
-		return
-	}
-	if in, err := inboundFromModel(*row); err == nil && in.Settings.SSSubscriptionUsers {
-		response.WriteJSON(w, response.ErrDefault("该入站只接受订阅独立密码，请通过分发订阅使用"))
-		return
-	}
-	enabled := *row
-	enabled.Enabled = 1 // share links are useful to prepare even while disabled
-	endpoints, kinds := h.inboundEndpoints([]model.NodeInbound{enabled})
-	out := make([]shareEntry, 0, len(endpoints))
-	for i, e := range endpoints {
-		uri, _ := kernel.ShareURI(e)
-		surge, _ := kernel.SurgeLine(e)
-		conf, _ := kernel.WireGuardConf(e)
-		out = append(out, shareEntry{Name: e.Name, Kind: kinds[i], Host: e.Host, Port: e.Port, URI: uri, Surge: surge, Conf: conf})
-	}
-	response.WriteJSON(w, response.OK(out))
 }
 
 // openSubscription serves GET /api/v1/open_api/sub/{token}. It is outside

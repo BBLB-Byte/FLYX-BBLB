@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -457,20 +456,6 @@ func (h *Handler) syncSubscriptions(now time.Time) {
 	}
 }
 
-func (h *Handler) runSubscriptionLoop(ctx context.Context) {
-	defer h.jobsWG.Done()
-	ticker := time.NewTicker(subscriptionCheckInterval)
-	defer ticker.Stop()
-	for {
-		h.syncSubscriptions(time.Now())
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
 // ---- API ----
 
 type subscriptionView struct {
@@ -885,29 +870,6 @@ func (h *Handler) respondAfterSubPush(w http.ResponseWriter, inboundIDs []int64,
 		msg = "已保存，但下发到服务器失败: " + err.Error()
 	}
 	response.WriteJSON(w, response.R{Code: 0, Msg: msg, Data: data, TS: time.Now().UnixMilli()})
-}
-
-func (h *Handler) subscriptionDelete(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	s, err := h.repo.GetSubscription(id)
-	if err != nil || s == nil {
-		response.WriteJSON(w, response.ErrDefault("订阅不存在"))
-		return
-	}
-	var push []int64
-	if isShare(s) {
-		if c, err := h.loadSubContext(); err == nil {
-			push = c.inboundIDs(s)
-		}
-	}
-	if err := h.repo.DeleteSubscription(id); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	h.respondAfterSubPush(w, push, nil)
 }
 
 // subscriptionReset issues a new link; a share subscription also gets new

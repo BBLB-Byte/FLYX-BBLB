@@ -233,20 +233,6 @@ func applyInboundToModel(in kernel.Inbound, row *model.NodeInbound) error {
 
 // ---- kernel endpoints ----
 
-func (h *Handler) kernelCapabilities(w http.ResponseWriter, r *http.Request) {
-	response.WriteJSON(w, response.OK(map[string]interface{}{
-		"kernels":   kernel.Catalog(),
-		"ssMethods": kernel.SSMethods(),
-		"defaults": map[string]interface{}{
-			"realitySni":  kernel.DefaultRealitySNI,
-			"fingerprint": kernel.DefaultFingerprint,
-			"ssMethod":    kernel.DefaultSSMethod,
-			"flow":        kernel.FlowVision,
-		},
-		"splitCategories": kernel.SplitCategories,
-	}))
-}
-
 func (h *Handler) kernelList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
@@ -437,113 +423,6 @@ func normalizeKernelVersion(v string) string {
 	return v
 }
 
-func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID     int64  `json:"id"`
-		Action string `json:"action"`
-		Force  bool   `json:"force"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	k, err := h.repo.GetNodeKernel(req.ID)
-	if err != nil || k == nil {
-		response.WriteJSON(w, response.ErrDefault("内核不存在"))
-		return
-	}
-	now := time.Now().UnixMilli()
-
-	switch req.Action {
-	case "start", "stop":
-		enabled := 0
-		if req.Action == "start" {
-			enabled = 1
-		}
-		if err := h.repo.UpdateNodeKernelFields(k.ID, map[string]interface{}{"enabled": enabled, "updated_time": now}); err != nil {
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
-		if err := h.applyKernel(k.ID, false); err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
-		_ = h.syncNodePortMuxIfEnabled(k.NodeID)
-	case "restart":
-		unlock := lockKernelApply(k.ID)
-		_, err := h.sendNodeCommandWithTimeout(k.NodeID, "KernelControl", map[string]interface{}{
-			"type": k.KernelType, "action": "restart",
-		}, kernelCommandTimeout, false, false)
-		unlock()
-		if err != nil {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
-			return
-		}
-		h.refreshNodeKernelStatus(k.NodeID)
-	case "remove":
-		unlock := lockKernelApply(k.ID)
-		_, err := h.sendNodeCommandWithTimeout(k.NodeID, "KernelControl", map[string]interface{}{
-			"type": k.KernelType, "action": "remove",
-		}, kernelCommandTimeout, false, true)
-		if err != nil && !req.Force {
-			unlock()
-			response.WriteJSON(w, response.ErrDefault("服务器卸载失败: "+err.Error()+"（可强制删除面板记录）"))
-			return
-		}
-		if rows, lerr := h.repo.ListNodeInboundsByKernel(k.ID); lerr == nil {
-			for _, row := range rows {
-				h.removeInboundRelays(row.ID)
-			}
-		}
-		err = h.repo.DeleteNodeKernel(k.ID)
-		unlock()
-		if err != nil {
-			response.WriteJSON(w, response.Err(-2, err.Error()))
-			return
-		}
-		_ = h.syncNodePortMuxIfEnabled(k.NodeID)
-	default:
-		response.WriteJSON(w, response.ErrDefault("未知操作"))
-		return
-	}
-	response.WriteJSON(w, response.OKEmpty())
-}
-
-func (h *Handler) kernelLogs(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	k, err := h.repo.GetNodeKernel(id)
-	if err != nil || k == nil {
-		response.WriteJSON(w, response.ErrDefault("内核不存在"))
-		return
-	}
-	res, err := h.sendNodeCommandWithTimeout(k.NodeID, "KernelStatus", map[string]interface{}{
-		"logs": k.KernelType,
-	}, kernelCommandTimeout, false, false)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	var status agentKernelStatus
-	if err := remarshal(res.Data, &status); err != nil {
-		response.WriteJSON(w, response.ErrDefault("服务器返回数据格式错误"))
-		return
-	}
-	for _, ks := range status.Kernels {
-		if ks.Type == k.KernelType {
-			response.WriteJSON(w, response.OK(ks))
-			return
-		}
-	}
-	response.WriteJSON(w, response.OK(agentKernelState{Type: k.KernelType}))
-}
-
 // ---- inbound endpoints ----
 
 func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
@@ -661,10 +540,6 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		views = append(views, v)
 	}
 	response.WriteJSON(w, response.OK(views))
-}
-
-func (h *Handler) inboundCreate(w http.ResponseWriter, r *http.Request) {
-	h.inboundSave(w, r, false)
 }
 
 func (h *Handler) inboundUpdate(w http.ResponseWriter, r *http.Request) {
@@ -1318,48 +1193,6 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 	return "", nil
 }
 
-func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	row, err := h.repo.GetNodeInbound(id)
-	if err != nil || row == nil {
-		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
-		return
-	}
-	if msg := h.chainInUseMessage(row); msg != "" {
-		response.WriteJSON(w, response.ErrDefault(msg))
-		return
-	}
-	h.removeInboundRelays(id)
-	if err := h.repo.DeleteNodeInbound(id); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	for _, target := range outboundTargets(*row) {
-		h.applyWhitelistedTarget(target)
-	}
-	if isExternalInbound(row) {
-		response.WriteJSON(w, response.OKEmpty())
-		return
-	}
-	var warnings []string
-	if err := h.applyKernel(row.KernelID, false); err != nil {
-		warnings = append(warnings, "下发到服务器失败: "+err.Error())
-	}
-	if row.MuxPort > 0 {
-		if err := h.syncNodePortMuxIfEnabled(row.NodeID); err != nil {
-			warnings = append(warnings, "更新端口复用失败: "+err.Error())
-		}
-	}
-	if len(warnings) > 0 {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但" + strings.Join(warnings, "；"), TS: time.Now().UnixMilli()})
-		return
-	}
-	response.WriteJSON(w, response.OKEmpty())
-}
-
 // inboundBatchDelete removes several inbounds and their relays, then pushes
 // each affected kernel's config once instead of once per inbound.
 func (h *Handler) inboundBatchDelete(w http.ResponseWriter, r *http.Request) {
@@ -1498,107 +1331,6 @@ func (h *Handler) inboundBatchToggle(w http.ResponseWriter, r *http.Request) {
 		Data: batchOperationResult{SuccessCount: s, FailCount: f, Failures: failures},
 		TS:   time.Now().UnixMilli(),
 	})
-}
-
-func (h *Handler) inboundToggle(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID      int64 `json:"id"`
-		Enabled bool  `json:"enabled"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	row, err := h.repo.GetNodeInbound(req.ID)
-	if err != nil || row == nil {
-		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
-		return
-	}
-	row.Enabled = boolToInt(req.Enabled)
-	row.UpdatedTime = time.Now().UnixMilli()
-	if err := h.repo.SaveNodeInbound(row); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if isExternalInbound(row) {
-		response.WriteJSON(w, response.OKEmpty())
-		return
-	}
-	if err := h.applyKernel(row.KernelID, false); err != nil {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但下发到服务器失败: " + err.Error(), TS: row.UpdatedTime})
-		return
-	}
-	if row.MuxPort > 0 {
-		if err := h.syncNodePortMuxIfEnabled(row.NodeID); err != nil {
-			response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但更新端口复用失败: " + err.Error(), TS: row.UpdatedTime})
-			return
-		}
-	}
-	response.WriteJSON(w, response.OKEmpty())
-}
-
-func (h *Handler) inboundResetTraffic(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	if err := h.repo.ResetNodeInboundTraffic(id, time.Now().UnixMilli()); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OKEmpty())
-}
-
-func (h *Handler) inboundRegenerate(w http.ResponseWriter, r *http.Request) {
-	id := idFromBody(r, w)
-	if id <= 0 {
-		return
-	}
-	row, err := h.repo.GetNodeInbound(id)
-	if err != nil || row == nil {
-		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
-		return
-	}
-	if isExternalInbound(row) {
-		response.WriteJSON(w, response.ErrDefault("导入的节点由原服务器管理，不能在面板里更换密钥"))
-		return
-	}
-	k, err := h.repo.GetNodeKernel(row.KernelID)
-	if err != nil || k == nil {
-		response.WriteJSON(w, response.ErrDefault("内核不存在"))
-		return
-	}
-	in, err := inboundFromModel(*row)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	if err := kernel.Regenerate(k.KernelType, &in); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	if err := applyInboundToModel(in, row); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	row.UpdatedTime = time.Now().UnixMilli()
-	if err := h.repo.SaveNodeInbound(row); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	if err := h.applyKernel(k.ID, false); err != nil {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，但下发到服务器失败: " + err.Error(), TS: row.UpdatedTime})
-		return
-	}
-	if warnings := h.applyChainReferrers(row.ID); len(warnings) > 0 {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，但" + strings.Join(warnings, "；"), TS: row.UpdatedTime})
-		return
-	}
-	response.WriteJSON(w, response.OKEmpty())
 }
 
 // ---- dispatch ----
@@ -1869,31 +1601,6 @@ func decodeReleases(r io.Reader) ([]githubRelease, error) {
 		out = append(out, rel)
 	}
 	return out, nil
-}
-
-func (h *Handler) kernelVersions(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		KernelType string `json:"kernelType"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	info, ok := kernel.Lookup(req.KernelType)
-	if !ok || !info.Implemented {
-		response.WriteJSON(w, response.ErrDefault("未知内核"))
-		return
-	}
-	items, err := kernelReleaseVersions(info)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OK(items))
 }
 
 // versionBelow reports whether a concrete "x.y[.z]" version is older than
@@ -2260,31 +1967,6 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) {
 		}
 	}
 
-}
-
-func (h *Handler) runKernelStatusLoop(ctx context.Context) {
-	defer h.jobsWG.Done()
-	ticker := time.NewTicker(kernelStatusInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-		nodeIDs, err := h.repo.ListKernelNodeIDs()
-		if err != nil {
-			log.Printf("kernel status node lookup failed: %v", err)
-			continue
-		}
-		for _, nodeID := range nodeIDs {
-			node, err := h.repo.GetNodeByID(nodeID)
-			if err != nil || node == nil || node.Status != 1 {
-				continue
-			}
-			h.refreshNodeKernelStatus(nodeID)
-		}
-	}
 }
 
 // nftCannotMark reports whether a node's nftables error (as the agent

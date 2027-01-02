@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -166,32 +165,6 @@ func (h *Handler) refreshDueTemplates(ctx context.Context, now time.Time) {
 	}
 }
 
-func (h *Handler) subscriptionTemplateList(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	templates, err := h.repo.ListSubscriptionTemplates()
-	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	usage := h.templateUsage()
-	out := make([]subTemplateView, 0, len(templates))
-	for i := range templates {
-		out = append(out, templateView(&templates[i], usage[templates[i].ID]))
-	}
-	response.WriteJSON(w, response.OK(out))
-}
-
-func (h *Handler) subscriptionTemplateCatalog(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	response.WriteJSON(w, response.OK(kernel.TemplateRuleCategories()))
-}
-
 type subTemplateRequest struct {
 	Builder   *kernel.TemplateBuilder `json:"builder"`
 	ID        int64                   `json:"id"`
@@ -276,109 +249,4 @@ func (h *Handler) subscriptionTemplateCheck(w http.ResponseWriter, r *http.Reque
 	response.WriteJSON(w, response.OK(map[string]interface{}{
 		"serviceGroups": services, "summary": summary, "autoGroups": summary.AutoGroups(), "sample": sample, "nodes": len(names), "content": content,
 	}))
-}
-
-func (h *Handler) subscriptionTemplateSave(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req subTemplateRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == "" || len([]rune(req.Name)) > 100 {
-		response.WriteJSON(w, response.ErrDefault("请填写名称（最多 100 个字）"))
-		return
-	}
-	if !validTemplateKind(req.Kind) {
-		response.WriteJSON(w, response.ErrDefault("请选择模板格式"))
-		return
-	}
-	now := time.Now().UnixMilli()
-	t := &model.SubscriptionTemplate{CreatedTime: now}
-	if req.ID > 0 {
-		var err error
-		if t, err = h.repo.GetSubscriptionTemplate(req.ID); err != nil || t == nil {
-			response.WriteJSON(w, response.ErrDefault("模板不存在"))
-			return
-		}
-		if t.Kind != req.Kind && h.templateUsage()[t.ID] > 0 {
-			response.WriteJSON(w, response.ErrDefault("有订阅在用这个模板，不能改格式"))
-			return
-		}
-	}
-	content, err := req.content(r.Context(), h)
-	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	if _, err := kernel.CheckTemplate(req.Kind, content, nil); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	t.Name, t.Kind, t.Content, t.SourceURL, t.UpdatedTime = req.Name, req.Kind, content, req.SourceURL, now
-	t.BuilderConfig = ""
-	if req.Builder != nil {
-		raw, _ := json.Marshal(req.Builder)
-		t.BuilderConfig = string(raw)
-	}
-	t.LastError = ""
-	if t.SourceURL != "" {
-		t.LastFetch = now
-	}
-	if err := h.repo.SaveSubscriptionTemplate(t); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OK(templateView(t, h.templateUsage()[t.ID])))
-}
-
-func (h *Handler) subscriptionTemplateRefresh(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID int64 `json:"id"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	t, err := h.repo.GetSubscriptionTemplate(req.ID)
-	if err != nil || t == nil || t.SourceURL == "" {
-		response.WriteJSON(w, response.ErrDefault("模板不存在或不是网址模板"))
-		return
-	}
-	if err := h.refreshTemplate(r.Context(), t); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OK(templateView(t, h.templateUsage()[t.ID])))
-}
-
-func (h *Handler) subscriptionTemplateDelete(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID int64 `json:"id"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	if n := h.templateUsage()[req.ID]; n > 0 {
-		response.WriteJSON(w, response.ErrDefault("有 "+strconv.Itoa(n)+" 个订阅在用这个模板，先在订阅里换掉"))
-		return
-	}
-	if err := h.repo.DeleteSubscriptionTemplate(req.ID); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
-		return
-	}
-	response.WriteJSON(w, response.OKEmpty())
 }
