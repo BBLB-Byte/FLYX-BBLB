@@ -13,14 +13,19 @@ export const githubCallbackUrl = () =>
 
 /** Remembers the state in the authorize URL and leaves for GitHub. */
 export function goToGithub(flow: GithubFlow, authorizeUrl: string) {
-  const state = new URL(authorizeUrl).searchParams.get("state") || "";
+  const parsed = new URL(authorizeUrl);
+
+  if (parsed.protocol !== "https:" || parsed.hostname !== "github.com") {
+    throw new Error("无效的 GitHub 授权地址");
+  }
+  const state = parsed.searchParams.get("state") || "";
 
   try {
     sessionStorage.setItem(STATE_KEY, JSON.stringify({ flow, state }));
   } catch {
     // Without storage the callback is rejected; nothing else to do.
   }
-  window.location.href = authorizeUrl;
+  window.location.href = parsed.toString();
 }
 
 export type GithubCallback =

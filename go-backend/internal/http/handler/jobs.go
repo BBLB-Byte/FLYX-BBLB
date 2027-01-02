@@ -191,6 +191,7 @@ func (h *Handler) runNodeRenewalCycleJob(now time.Time) {
 
 	advanced, err := h.repo.AdvanceNodeRenewalCycles(now.UnixMilli())
 	if err != nil {
+		log.Printf("node renewal cycle job failed err=%v", err)
 		return
 	}
 

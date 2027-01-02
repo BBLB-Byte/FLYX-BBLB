@@ -81,6 +81,7 @@ func (c *Checker) Start(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+			c.wg.Wait()
 			return
 		case <-timer.C:
 			c.runChecks(ctx)

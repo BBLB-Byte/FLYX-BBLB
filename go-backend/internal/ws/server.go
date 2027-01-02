@@ -1,6 +1,8 @@
 package ws
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -239,11 +241,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "bad request", http.StatusBadRequest)
 }
 
+const wsMaxMessageBytes = 16 << 20
+
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request, userID int64, claims auth.Claims) {
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
+	conn.SetReadLimit(wsMaxMessageBytes)
 	cw := &connWrap{conn: conn}
 	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
 	conn.SetPongHandler(func(string) error {
@@ -277,6 +282,7 @@ func (s *Server) handleNode(w http.ResponseWriter, r *http.Request, nodeID int64
 	if err != nil {
 		return
 	}
+	conn.SetReadLimit(wsMaxMessageBytes)
 	cw := &connWrap{conn: conn}
 	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
 	conn.SetPongHandler(func(string) error {
@@ -298,7 +304,11 @@ func (s *Server) handleNode(w http.ResponseWriter, r *http.Request, nodeID int64
 	// 初始化 AES 加密器并缓存（仅创建一次）
 	var nodeCrypto *security.AESCrypto
 	if strings.TrimSpace(secret) != "" {
-		nodeCrypto, _ = security.NewAESCrypto(secret)
+		var cryptoErr error
+		nodeCrypto, cryptoErr = security.NewAESCrypto(secret)
+		if cryptoErr != nil {
+			log.Printf("init AES crypto for node %d failed: %v", nodeID, cryptoErr)
+		}
 	}
 	ns := &nodeSession{nodeID: nodeID, secret: secret, conn: cw, crypto: nodeCrypto}
 	s.nodes[nodeID] = ns
@@ -472,7 +482,9 @@ func (s *Server) SendCommand(nodeID int64, cmdType string, data interface{}, tim
 		return CommandResult{}, errors.New("服务器不在线")
 	}
 
-	requestID := fmt.Sprintf("%d_%d", nodeID, time.Now().UnixNano())
+	randBuf := make([]byte, 12)
+	_, _ = rand.Read(randBuf)
+	requestID := fmt.Sprintf("%d_%d_%s", nodeID, time.Now().UnixNano(), hex.EncodeToString(randBuf))
 	ch := make(chan CommandResult, 1)
 
 	s.mu.Lock()
@@ -566,19 +578,11 @@ func (s *Server) tryResolvePending(nodeID int64, message string) {
 
 	s.mu.Lock()
 	p, ok := s.pending[resp.RequestID]
-	if ok {
+	if ok && p.nodeID == nodeID {
 		delete(s.pending, resp.RequestID)
 	}
 	s.mu.Unlock()
-	if !ok {
-		return
-	}
-	if p.nodeID != nodeID {
-		select {
-		case p.ch <- CommandResult{Type: resp.Type, Success: false, Message: "服务器响应与请求不匹配"}:
-		default:
-		}
-		close(p.ch)
+	if !ok || p.nodeID != nodeID {
 		return
 	}
 

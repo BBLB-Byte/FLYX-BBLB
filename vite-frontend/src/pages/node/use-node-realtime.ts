@@ -41,10 +41,13 @@ const getRealtimeWsUrl = (): string => {
     (import.meta.env.VITE_API_BASE
       ? `${import.meta.env.VITE_API_BASE}/api/v1/`
       : "/api/v1/");
+  const absoluteBase = baseUrl.startsWith("http")
+    ? baseUrl
+    : new URL(baseUrl, window.location.origin).toString();
 
   return (
-    baseUrl.replace(/^http/, "ws").replace(/\/api\/v1\/$/, "") +
-    `/system-info?type=0&secret=${getToken() || ""}`
+    absoluteBase.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "") +
+    `/system-info?type=0&secret=${encodeURIComponent(getToken() || "")}`
   );
 };
 

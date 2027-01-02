@@ -222,7 +222,14 @@ configure_docker_ipv6() {
 
       # 使用 jq 或 sed 添加 IPv6 配置
       if command -v jq &> /dev/null; then
-        $SUDO_CMD jq '. + {"ipv6": true, "fixed-cidr-v6": "fd00::/80"}' "$DOCKER_CONFIG" > /tmp/daemon.json && $SUDO_CMD mv /tmp/daemon.json "$DOCKER_CONFIG"
+        local tmp_daemon
+        tmp_daemon=$($SUDO_CMD mktemp "${DOCKER_CONFIG}.tmp.XXXXXX")
+        if $SUDO_CMD jq '. + {"ipv6": true, "fixed-cidr-v6": "fd00::/80"}' "$DOCKER_CONFIG" | $SUDO_CMD tee "$tmp_daemon" >/dev/null && $SUDO_CMD chmod 644 "$tmp_daemon" && $SUDO_CMD mv "$tmp_daemon" "$DOCKER_CONFIG"; then
+          :
+        else
+          $SUDO_CMD rm -f "$tmp_daemon"
+          return 1
+        fi
       else
         # 如果没有 jq，使用 sed
         $SUDO_CMD sed -i 's/^{$/{\n  "ipv6": true,\n  "fixed-cidr-v6": "fd00::\/80",/' "$DOCKER_CONFIG"
@@ -972,7 +979,7 @@ install_panel() {
   echo "🔽 下载必要文件..."
   DOCKER_COMPOSE_URL=$(get_docker_compose_url)
   echo "📡 选择配置文件：$(basename "$DOCKER_COMPOSE_URL")"
-  curl -L -o docker-compose.yml "$DOCKER_COMPOSE_URL"
+  curl -fL -o docker-compose.yml "$DOCKER_COMPOSE_URL"
   echo "✅ 文件准备完成"
 
   # 自动检测并配置 IPv6 支持
@@ -1113,7 +1120,7 @@ migrate_to_postgres() {
     ensure_compose_urls_initialized || return 1
     DOCKER_COMPOSE_URL=$(get_docker_compose_url)
     echo "📡 选择配置文件：$(basename "$DOCKER_COMPOSE_URL")"
-    curl -L -o docker-compose.yml "$DOCKER_COMPOSE_URL"
+    curl -fL -o docker-compose.yml "$DOCKER_COMPOSE_URL"
     echo "✅ docker-compose.yml 下载完成"
   fi
 
@@ -1247,6 +1254,10 @@ write_panel_https_files() {
   ensure_https_identity
 
   if [[ "$mode" == "auto" ]]; then
+    if [[ -n "$email" && ! "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+      echo "❌ 邮箱格式无效: $email" >&2
+      return 1
+    fi
     {
       if [[ -n "$email" ]]; then
         printf '{\n    email %s\n}\n\n' "$email"
@@ -1317,6 +1328,10 @@ EOF
       - caddy_config:/config
 EOF
     if [[ "$mode" == "custom" ]]; then
+      if [[ "$cert_path" == *'"'* || "$cert_path" == *$'\n'* || "$key_path" == *'"'* || "$key_path" == *$'\n'* ]]; then
+        echo "❌ 证书或私钥路径包含非法字符" >&2
+        return 1
+      fi
       printf '      - "%s:/etc/caddy/certs/fullchain.pem:ro"\n' "$cert_path"
       printf '      - "%s:/etc/caddy/certs/privkey.pem:ro"\n' "$key_path"
     fi
@@ -1592,7 +1607,7 @@ uninstall_panel() {
     ensure_compose_urls_initialized || return 1
     DOCKER_COMPOSE_URL=$(get_docker_compose_url)
     echo "📡 选择配置文件：$(basename "$DOCKER_COMPOSE_URL")"
-    curl -L -o docker-compose.yml "$DOCKER_COMPOSE_URL"
+    curl -fL -o docker-compose.yml "$DOCKER_COMPOSE_URL"
     echo "✅ docker-compose.yml 下载完成"
   fi
 

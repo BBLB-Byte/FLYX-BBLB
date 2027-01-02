@@ -270,6 +270,9 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取最新%s失败: %v", releaseChannelLabel(channel), err)))
 			return
 		}
+	} else if err := validateUpgradeVersion(version); err != nil {
+		response.WriteJSON(w, response.ErrDefault("版本号格式无效"))
+		return
 	}
 
 	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
@@ -310,7 +313,7 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 		Version string  `json:"version"`
 		Channel string  `json:"channel"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(r.Body, &req); err != nil {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
 		return
 	}
@@ -328,6 +331,9 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取最新%s失败: %v", releaseChannelLabel(channel), err)))
 			return
 		}
+	} else if err := validateUpgradeVersion(version); err != nil {
+		response.WriteJSON(w, response.ErrDefault("版本号格式无效"))
+		return
 	}
 
 	downloadURL := h.buildGithubDownloadURL(version, "flyx-bblb-agent-{ARCH}")
@@ -484,7 +490,7 @@ func (h *Handler) onNodeOnline(nodeID int64) {
 	if err := h.syncTrafficGuard(nodeID, true); err != nil {
 		log.Printf("traffic guard reconnect node=%d: %v", nodeID, err)
 	}
-	if node, err := h.getNodeRecord(nodeID); err == nil && (node == nil || node.Status != 1) {
+	if node, err := h.getNodeRecord(nodeID); err != nil || node == nil || node.Status != 1 {
 		return // The next connection will resume any pending reconciliation.
 	}
 	h.retryPendingForwardCleanupForNode(nodeID)
@@ -538,7 +544,7 @@ func (h *Handler) retryNodeLocalRuntime(nodeID int64) {
 	if h == nil || h.repo == nil || h.wsServer == nil {
 		return
 	}
-	if node, err := h.getNodeRecord(nodeID); err == nil && (node == nil || node.Status != 1) {
+	if node, err := h.getNodeRecord(nodeID); err != nil || node == nil || node.Status != 1 {
 		return
 	}
 	h.upgradeMu.Lock()

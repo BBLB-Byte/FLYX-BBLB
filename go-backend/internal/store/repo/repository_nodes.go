@@ -17,6 +17,9 @@ func (r *Repository) NodeExistsBySecret(secret string) (bool, error) {
 	if r == nil || r.db == nil {
 		return false, errors.New("repository not initialized")
 	}
+	if strings.TrimSpace(secret) == "" {
+		return false, nil
+	}
 	var count int64
 	err := r.db.Model(&model.Node{}).Where("secret = ?", secret).Count(&count).Error
 	if err != nil {
@@ -28,6 +31,9 @@ func (r *Repository) NodeExistsBySecret(secret string) (bool, error) {
 func (r *Repository) GetNodeBySecret(secret string) (*model.Node, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
+	}
+	if strings.TrimSpace(secret) == "" {
+		return nil, nil
 	}
 	var n model.Node
 	err := r.db.Where("secret = ?", secret).First(&n).Error

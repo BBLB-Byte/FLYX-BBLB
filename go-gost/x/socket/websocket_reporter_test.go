@@ -72,14 +72,11 @@ func TestBuildWebSocketCandidatesUsesPreferredScheme(t *testing.T) {
 func TestBuildWebSocketCandidatesNormalizesSchemePrefixedAddr(t *testing.T) {
 	candidates := buildWebSocketCandidates("https://panel.example.com:443/path?q=1", "abc", "2.0.2", 0, 0, 0, "")
 
-	if len(candidates) != 2 {
-		t.Fatalf("expected 2 candidates, got %d", len(candidates))
+	if len(candidates) != 1 {
+		t.Fatalf("expected 1 candidate for explicit https://, got %d (%v)", len(candidates), candidates)
 	}
 	if !strings.HasPrefix(candidates[0], "wss://panel.example.com:443/") {
 		t.Fatalf("expected normalized wss candidate, got %s", candidates[0])
-	}
-	if !strings.HasPrefix(candidates[1], "ws://panel.example.com:443/") {
-		t.Fatalf("expected normalized ws fallback candidate, got %s", candidates[1])
 	}
 }
 

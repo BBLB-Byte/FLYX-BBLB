@@ -61,7 +61,9 @@ jobs:
       # breaks or asks for something that was never recorded.
       - name: Check online demo
         run: |
-          VITE_DEMO=true VITE_BASE=/FLYX-BBLB/demo/ pnpm exec vite build --outDir dist-demo
+          VITE_DEMO=true VITE_BASE=/FLYX-BBLB/demo/ \
+          VITE_APP_VERSION="$(awk '/^## [0-9]/ { print $2; exit }' ../doc/changelog.md)" \
+            pnpm exec vite build --outDir dist-demo
           node scripts/demo/check.mjs dist-demo
 
   e2e-dashboard:

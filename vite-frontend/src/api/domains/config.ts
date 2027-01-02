@@ -102,8 +102,8 @@ export const restoreGistBackup = (data: {
 }) => Network.post("/backup/gist/restore", data, { timeout: 120000 });
 
 export const exportBackup = async (types: string[] = []) => {
-  const token = window.localStorage.getItem("token");
-  const baseURL = axios.defaults.baseURL || "/api/v1/";
+  const token = window.localStorage.getItem("token") || "";
+  const baseURL = (axios.defaults.baseURL || "/api/v1/").replace(/\/+$/, "");
 
   const response = await axios.post(
     `${baseURL}/backup/export`,
@@ -127,7 +127,7 @@ export const exportBackup = async (types: string[] = []) => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
+  window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 };
 
 export const importBackup = (data: BackupImportPayload) =>

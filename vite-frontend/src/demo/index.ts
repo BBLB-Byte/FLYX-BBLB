@@ -149,9 +149,15 @@ async function answer(config: InternalAxiosRequestConfig) {
   }
 
   if (bare === "node/update" || bare === "node/create") {
-    const node = JSON.parse(key || "{}");
+    let node: { trafficGuard?: boolean; trafficQuotaGb?: number } = {};
 
-    if (node.trafficGuard && !(node.trafficQuotaGb > 0)) {
+    try {
+      node = JSON.parse(key || "{}");
+    } catch {
+      node = {};
+    }
+
+    if (node.trafficGuard && !((node.trafficQuotaGb ?? 0) > 0)) {
       return {
         code: -1,
         msg: t("开启超额自动暂停前请填写每月额度"),

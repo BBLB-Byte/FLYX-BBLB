@@ -197,7 +197,7 @@ export const executeForwardBatchChangeTunnel = async (
     if (response.code !== 0) {
       return {
         toastVariant: "error",
-        toastMessage: response.msg || "隧道失败",
+        toastMessage: response.msg || "更换隧道失败",
         shouldRefresh: false,
       };
     }
@@ -219,7 +219,7 @@ export const executeForwardBatchChangeTunnel = async (
   } catch (error) {
     return {
       toastVariant: "error",
-      toastMessage: extractApiErrorMessage(error, "隧道失败"),
+      toastMessage: extractApiErrorMessage(error, "更换隧道失败"),
       shouldRefresh: false,
     };
   }

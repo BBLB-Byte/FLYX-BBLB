@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"os"
 	"os/signal"
 	"strings"
@@ -201,10 +202,17 @@ func (p *program) run(cfg *config.Config) (err error) {
 	if cfg.Profiling != nil {
 		addr := cfg.Profiling.Addr
 		if addr == "" {
-			addr = ":6060"
+			addr = "127.0.0.1:6060"
 		}
+		pprofMux := http.NewServeMux()
+		pprofMux.HandleFunc("/debug/pprof/", pprof.Index)
+		pprofMux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+		pprofMux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+		pprofMux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+		pprofMux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 		s := &http.Server{
-			Addr: addr,
+			Addr:    addr,
+			Handler: pprofMux,
 		}
 		ln, err := net.Listen("tcp", addr)
 		if err != nil {

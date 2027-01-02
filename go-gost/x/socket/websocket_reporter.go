@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand"
 	"net/http"
 	"os"
@@ -289,7 +290,10 @@ func (w *WebSocketReporter) run() {
 			}
 
 			// 连接成功，开始发送消息
-			if w.connected {
+			w.connMutex.Lock()
+			isConnected := w.connected
+			w.connMutex.Unlock()
+			if isConnected {
 				w.handleConnection()
 			} else {
 				wait := backoffWithJitter(w.curBackoff)
@@ -457,6 +461,7 @@ func (w *WebSocketReporter) receiveMessages() {
 	if conn == nil {
 		return
 	}
+	conn.SetReadLimit(16 << 20)
 
 	for {
 		select {
@@ -521,7 +526,8 @@ func (w *WebSocketReporter) handleReceivedMessage(messageType int, message []byt
 			// 处理压缩消息
 			fmt.Printf("📥 收到压缩消息，正在解压...\n")
 
-			// 解压数据
+			// 解压数据（限制最大解压体积防止 gzip bomb OOM）
+			const maxDecompressedBytes = 32 << 20
 			gzipReader, err := gzip.NewReader(bytes.NewReader(compressedMsg.Data))
 			if err != nil {
 				fmt.Printf("❌ 创建解压读取器失败: %v\n", err)
@@ -531,9 +537,15 @@ func (w *WebSocketReporter) handleReceivedMessage(messageType int, message []byt
 			defer gzipReader.Close()
 
 			var decompressedData bytes.Buffer
-			if _, err := decompressedData.ReadFrom(gzipReader); err != nil {
+			n, err := decompressedData.ReadFrom(io.LimitReader(gzipReader, maxDecompressedBytes+1))
+			if err != nil {
 				fmt.Printf("❌ 解压数据失败: %v\n", err)
 				w.sendErrorResponse("DecompressError", fmt.Sprintf("解压失败: %v", err))
+				return
+			}
+			if n > maxDecompressedBytes {
+				fmt.Printf("❌ 解压数据超过上限\n")
+				w.sendErrorResponse("DecompressError", "解压数据超过允许上限")
 				return
 			}
 
@@ -666,13 +678,7 @@ func (w *WebSocketReporter) routeCommand(ctx context.Context, cmd CommandMessage
 			return
 		}
 	}
-	jsonBytes, errs := json.Marshal(cmd)
-	if errs != nil {
-		fmt.Println("Error marshaling JSON:", errs)
-		return
-	}
-
-	fmt.Println("🔔 收到命令: ", string(jsonBytes))
+	fmt.Printf("🔔 收到命令: type=%s requestId=%s\n", cmd.Type, cmd.RequestId)
 	var err error
 	var response CommandResponse
 

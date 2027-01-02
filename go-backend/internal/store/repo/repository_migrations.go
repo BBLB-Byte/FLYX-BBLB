@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"gorm.io/gorm"
@@ -123,14 +124,18 @@ var migrateManagedRelayForwardNamesFn = migrateManagedRelayForwardNames
 func getSchemaVersion(db *gorm.DB) int {
 	var v model.SchemaVersion
 	if err := db.First(&v).Error; err != nil {
-		db.Create(&model.SchemaVersion{Version: 0})
+		if createErr := db.Create(&model.SchemaVersion{Version: 0}).Error; createErr != nil {
+			log.Printf("create schema_version failed: %v", createErr)
+		}
 		return 0
 	}
 	return v.Version
 }
 
 func setSchemaVersion(db *gorm.DB, ver int) {
-	db.Model(&model.SchemaVersion{}).Where("1=1").Update("version", ver)
+	if err := db.Model(&model.SchemaVersion{}).Where("1=1").Update("version", ver).Error; err != nil {
+		log.Printf("update schema_version to %d failed: %v", ver, err)
+	}
 }
 
 func migrateSchema(db *gorm.DB) error {

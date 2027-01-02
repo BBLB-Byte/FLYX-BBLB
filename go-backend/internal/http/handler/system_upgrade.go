@@ -30,6 +30,7 @@ const (
 )
 
 var safeBackendContainerPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+var safeUpgradeVersionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 var enableIPv6ComposePattern = regexp.MustCompile(`(?im)^\s*enable_ipv6\s*:\s*['"]?true['"]?\s*(?:#.*)?$`)
 var systemUpgradeReleaseBaseURL = githubHTMLBase
 var systemUpgradeAPIBaseURL = githubAPIBase
@@ -176,10 +177,8 @@ func validateUpgradeVersion(value string) error {
 	if strings.TrimSpace(value) == "" {
 		return fmt.Errorf("upgrade version is empty")
 	}
-	for _, r := range value {
-		if r < 0x20 || r == 0x7f {
-			return fmt.Errorf("unsafe upgrade version: contains control character")
-		}
+	if strings.Contains(value, "..") || !safeUpgradeVersionPattern.MatchString(value) {
+		return fmt.Errorf("unsafe upgrade version: %s", value)
 	}
 	return nil
 }
@@ -326,7 +325,8 @@ func (e *systemUpgradeExecutor) buildHelperRunArgs(imageID, helperName string) (
 		args = append(args, "-e", "COMPOSE_PROJECT_NAME="+e.composeProject)
 	}
 	if e.registryToken != "" && e.registryUser != "" {
-		args = append(args, "-e", "FLYX_BBLB_REGISTRY_USER="+e.registryUser, "-e", "FLYX_BBLB_REGISTRY_TOKEN="+e.registryToken)
+		// Pass token name only; startHelper supplies the value via cmd.Env so it stays out of /proc/cmdline.
+		args = append(args, "-e", "FLYX_BBLB_REGISTRY_USER="+e.registryUser, "-e", "FLYX_BBLB_REGISTRY_TOKEN")
 	}
 	return append(args,
 		"--entrypoint", "/bin/sh", imageID,
@@ -485,10 +485,34 @@ func fileModeOrDefault(path string, fallback os.FileMode) (os.FileMode, error) {
 }
 
 func writeFileWithMode(path string, data []byte, mode os.FileMode) error {
-	if err := os.WriteFile(path, data, mode); err != nil {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".flyx-tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Chmod(path, mode)
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 func (e *systemUpgradeExecutor) currentBackendImage(ctx context.Context) (string, error) {
@@ -511,7 +535,11 @@ func (e *systemUpgradeExecutor) startHelper(ctx context.Context, imageID, helper
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	if e.registryToken != "" && e.registryUser != "" {
+		cmd.Env = append(os.Environ(), "FLYX_BBLB_REGISTRY_TOKEN="+e.registryToken)
+	}
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("start helper failed: %v: %s", err, strings.TrimSpace(string(out)))
 	}

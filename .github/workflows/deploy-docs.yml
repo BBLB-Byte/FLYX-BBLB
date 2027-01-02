@@ -47,6 +47,7 @@ jobs:
           VITE_APP_VERSION="$(awk '/^## [0-9]/ { print $2; exit }' ../doc/changelog.md)" \
           VITE_GITHUB_REPO="https://github.com/${{ github.repository }}" \
             pnpm exec vite build --outDir ../doc/.vitepress/dist/demo --emptyOutDir
+          node scripts/demo/check.mjs ../doc/.vitepress/dist/demo
 
       - name: Deploy to gh-pages
         uses: peaceiris/actions-gh-pages@v4

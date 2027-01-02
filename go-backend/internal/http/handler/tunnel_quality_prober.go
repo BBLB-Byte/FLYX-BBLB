@@ -247,10 +247,11 @@ func (p *tunnelQualityProber) probeAll() {
 	sem := make(chan struct{}, maxWorkers)
 	var wg sync.WaitGroup
 
+probeLoop:
 	for _, tunnelID := range tunnelIDs {
 		select {
 		case <-p.ctx.Done():
-			return
+			break probeLoop
 		default:
 		}
 

@@ -7,11 +7,11 @@ FLYX-BBLB 默认使用 SQLite，也可以切换到 PostgreSQL。单机个人使�
 在面板部署目录的 `.env` 中设置：
 
 ```dotenv
-FLYX_BBLB_DB_TYPE=postgres
-FLYX_BBLB_DATABASE_URL=postgres://user:password@postgres:5432/flyx_bblb?sslmode=disable
+DB_TYPE=postgres
+DATABASE_URL=postgres://user:password@postgres:5432/flyx_bblb?sslmode=disable
 ```
 
-也可以使用安装脚本的 PostgreSQL 迁移菜单，由脚本生成对应配置。旧版本环境变量 `DB_TYPE`、`DATABASE_URL` 仍会在兼容读取时使用。
+也可以使用安装脚本的 PostgreSQL 迁移菜单，由脚本生成对应配置。
 
 ## 迁移前准备
 
