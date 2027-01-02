@@ -220,7 +220,7 @@ jobs:
       - name: Run PostgreSQL contract test
         env:
           FLYX_BBLB_POSTGRES_TEST_DSN: 'postgres://flyx_bblb_test:flyx_bblb_test_pass@127.0.0.1:5432/flyx_bblb_test?sslmode=disable'
-        run: go test ./tests/contract ./internal/store/repo -run 'TestPostgres(NodeCreateRepairsMissingIDDefaultContract|DailyRollPreservesConcurrentUsage)$' -count=1
+        run: go test ./tests/contract ./internal/store/repo -run 'TestPostgres' -count=1
 
   agent:
     name: Build Agent
