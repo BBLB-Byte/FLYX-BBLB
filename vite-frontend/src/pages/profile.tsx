@@ -398,9 +398,7 @@ export default function ProfilePage() {
   ) : (
     <div className="flex items-baseline justify-between gap-3 border-b border-divider px-1 pb-3">
       <span className="truncate text-sm">{username}</span>
-      <span className="shrink-0 text-xs text-default-400">
-        {t("管理员")}
-      </span>
+      <span className="shrink-0 text-xs text-default-400">{t("管理员")}</span>
     </div>
   );
   const logoutRow = (

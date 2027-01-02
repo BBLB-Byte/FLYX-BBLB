@@ -1,10 +1,4 @@
-import {
-  ArrowLeftRight,
-  LayoutGrid,
-  Link2,
-  Menu,
-  Server,
-} from "lucide-react";
+import { ArrowLeftRight, LayoutGrid, Link2, Menu, Server } from "lucide-react";
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 

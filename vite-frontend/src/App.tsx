@@ -44,7 +44,13 @@ function preloadPages() {
   if (pagesPreloaded || connection?.saveData) return;
   pagesPreloaded = true;
   const run = () => {
-    const pages = [loadDashboard, loadNodeHub, loadTunnel, loadForward, loadConfig];
+    const pages = [
+      loadDashboard,
+      loadNodeHub,
+      loadTunnel,
+      loadForward,
+      loadConfig,
+    ];
 
     for (const load of pages) void load().catch(() => {});
   };
@@ -268,7 +274,10 @@ function App() {
       />
       <Route
         element={
-          <Navigate replace to={isLoggedIn() && isAdmin() ? defaultHomePath() : "/"} />
+          <Navigate
+            replace
+            to={isLoggedIn() && isAdmin() ? defaultHomePath() : "/"}
+          />
         }
         path="*"
       />

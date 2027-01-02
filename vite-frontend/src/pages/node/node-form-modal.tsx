@@ -350,9 +350,9 @@ export function NodeFormModal({
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]">
                 <Input
+                  description="留空时由 Agent 自动探测"
                   errorMessage={errors.serverIpV4}
                   isInvalid={!!errors.serverIpV4}
-                  description="留空时由 Agent 自动探测"
                   label="IPv4"
                   placeholder="203.0.113.10"
                   value={form.serverIpV4}
@@ -360,9 +360,9 @@ export function NodeFormModal({
                   onChange={(e) => set("serverIpV4", e.target.value)}
                 />
                 <Input
+                  description="留空时由 Agent 自动探测"
                   errorMessage={errors.serverIpV6}
                   isInvalid={!!errors.serverIpV6}
-                  description="留空时由 Agent 自动探测"
                   label="IPv6"
                   placeholder="2001:db8::10"
                   value={form.serverIpV6}

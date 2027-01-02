@@ -254,7 +254,8 @@ const CONFIG_ITEMS: ConfigItem[] = [
   {
     key: "github_proxy_enabled",
     label: "开启 GitHub 加速",
-    description: "服务器安装、升级和 Agent 下载经代理，适合 GitHub 访问受限的地区",
+    description:
+      "服务器安装、升级和 Agent 下载经代理，适合 GitHub 访问受限的地区",
     type: "switch",
   },
   {
@@ -267,7 +268,6 @@ const CONFIG_ITEMS: ConfigItem[] = [
     dependsOn: "github_proxy_enabled",
     dependsValue: "true",
   },
-
 ];
 
 const BACKUP_TYPE_OPTIONS = [
@@ -276,7 +276,6 @@ const BACKUP_TYPE_OPTIONS = [
   { value: "tunnels", label: "隧道", importedKey: "tunnelsImported" },
   { value: "forwards", label: "规则", importedKey: "forwardsImported" },
   { value: "configs", label: "系统配置", importedKey: "configsImported" },
-
 ] as const;
 
 const BACKUP_TYPE_VALUES = BACKUP_TYPE_OPTIONS.map((option) => option.value);
@@ -393,14 +392,7 @@ const SEARCH_EXTRA: Array<[SectionKey, string, string?]> = [
 // 每个分组包含的配置项，用于判断分组是否有未保存的修改
 const SECTION_CONFIG_KEYS: Partial<Record<SectionKey, string[]>> = {
   latency: [LATENCY_TARGETS_KEY],
-  basic: [
-    "app_name",
-    "ip",
-
-    "app_logo",
-    "app_favicon",
-    "hide_footer_brand",
-  ],
+  basic: ["app_name", "ip", "app_logo", "app_favicon", "hide_footer_brand"],
   appearance: [
     "app_bg_image",
     "app_bg_image_light",
@@ -415,7 +407,6 @@ const SECTION_CONFIG_KEYS: Partial<Record<SectionKey, string[]>> = {
     "github_oauth_client_id",
     "github_oauth_secret",
     "admin_password_login_disabled",
-
   ],
   network: [
     "monitor_tunnel_quality_enabled",
@@ -1793,7 +1784,6 @@ export default function ConfigPage() {
             {renderItem("github_oauth_client_id")}
             {renderItem("github_oauth_secret")}
             {renderItem("admin_password_login_disabled")}
-
           </ConfigCard>
           <ConfigCard title={tr("人机验证")}>
             {renderItem("captcha_enabled")}

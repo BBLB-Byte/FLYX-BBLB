@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Languages, X } from "lucide-react";
 
-
 import { useI18n } from "@/i18n";
 
 const DOCS = "https://bblb-byte.github.io/FLYX-BBLB/guide/install";
@@ -11,7 +10,6 @@ const REPO = "https://github.com/BBLB-Byte/FLYX-BBLB";
 export function DemoBanner() {
   const [open, setOpen] = useState(true);
   const { isEn, toggleLocale, t } = useI18n();
-
 
   if (!open) {
     return (

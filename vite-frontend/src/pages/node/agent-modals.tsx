@@ -247,7 +247,9 @@ export function InstallCommandModal({
                     )}
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-default-500">
-                    {t("开启后可执行系统内核参数调优，但容器将拥有宿主机高权限。")}
+                    {t(
+                      "开启后可执行系统内核参数调优，但容器将拥有宿主机高权限。",
+                    )}
                   </p>
                 </div>
               </div>
@@ -347,7 +349,9 @@ export function InstallCommandModal({
               <ul className="list-disc space-y-1 pl-3.5">
                 <li>
                   {t("自动创建")}{" "}
-                  <code className={INLINE_CODE}>/opt/docker/flyx-bblb-agent</code>{" "}
+                  <code className={INLINE_CODE}>
+                    /opt/docker/flyx-bblb-agent
+                  </code>{" "}
                   {t(
                     "并设置 600 权限；启动前会自动替换已存在的 flyx-bblb-agent 容器。",
                   )}

@@ -25,7 +25,11 @@ export function reloadOnce(): boolean {
     );
 
     if (Date.now() - last < 60000) return false;
-    setStoredValue(sessionStorage, "flyx_bblb_chunk_reload", String(Date.now()));
+    setStoredValue(
+      sessionStorage,
+      "flyx_bblb_chunk_reload",
+      String(Date.now()),
+    );
   } catch {
     return false;
   }

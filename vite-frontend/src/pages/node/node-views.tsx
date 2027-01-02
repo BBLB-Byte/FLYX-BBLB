@@ -416,15 +416,13 @@ const NodeCardBody = memo(function NodeCardBody({
               {expiryMeta.label}
             </Chip>
           )}
-          {!isRemote &&
-            tunnelCount === 0 &&
-            !showExpiry && (
-              <span className="text-[11px] text-default-400">
-                {node.expiryTime && node.renewalCycle
-                  ? expiryMeta.label
-                  : t("暂无业务")}
-              </span>
-            )}
+          {!isRemote && tunnelCount === 0 && !showExpiry && (
+            <span className="text-[11px] text-default-400">
+              {node.expiryTime && node.renewalCycle
+                ? expiryMeta.label
+                : t("暂无业务")}
+            </span>
+          )}
         </div>
         <div className="ml-auto shrink-0">
           {renderLatency(node, probing, actions)}
@@ -604,8 +602,8 @@ export function NodeTable({
                       </button>
                     )}
                     {(biz?.tunnels ?? 0) === 0 && (
-                        <span className="text-default-400">—</span>
-                      )}
+                      <span className="text-default-400">—</span>
+                    )}
                   </div>
                 </td>
                 <td

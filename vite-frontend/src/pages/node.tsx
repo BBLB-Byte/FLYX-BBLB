@@ -417,7 +417,6 @@ export default function NodePage({
       onNodeOffline: handleNodeOffline,
     });
 
-
   // 加载服务器列表
   const nodesLoadingRef = useRef(false);
   // A reload asked for during a silent poll (after an edit) runs after it.
@@ -558,7 +557,6 @@ export default function NodePage({
     // With cached data on screen, reload without the loading state.
     loadNodes({ silent: pageCached(PAGE) });
   }, [active, clearAllOfflineTimers, loadNodes]);
-
 
   // Metrics arrive over WebSocket, but cached latency is only in node/list.
   useVisiblePolling(

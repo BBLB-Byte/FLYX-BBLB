@@ -726,26 +726,23 @@ export default function ForwardPage({
     };
   }, []);
 
-  const applyForwardList = useCallback(
-    async (items: Forward[]) => {
-      const normalized = normalizeForwardItems(items);
+  const applyForwardList = useCallback(async (items: Forward[]) => {
+    const normalized = normalizeForwardItems(items);
 
-      setForwards(normalized);
+    setForwards(normalized);
 
-      const currentUserId = JwtUtil.getUserIdFromToken();
-      const { order, fromDatabase } = buildForwardOrder(
-        normalized,
-        currentUserId,
-      );
+    const currentUserId = JwtUtil.getUserIdFromToken();
+    const { order, fromDatabase } = buildForwardOrder(
+      normalized,
+      currentUserId,
+    );
 
-      setForwardOrder(order);
+    setForwardOrder(order);
 
-      if (fromDatabase) {
-        saveOrder(FORWARD_ORDER_KEY, order);
-      }
-    },
-    [],
-  );
+    if (fromDatabase) {
+      saveOrder(FORWARD_ORDER_KEY, order);
+    }
+  }, []);
 
   const refreshForwardList = useCallback(
     async (lod = true) => {
@@ -785,6 +782,7 @@ export default function ForwardPage({
 
         if (tunnelsRes.code === 0) {
           const list = (tunnelsRes.data || []) as Tunnel[];
+
           setTunnels(list);
           setAllTunnels(list);
         }
@@ -2108,7 +2106,6 @@ export default function ForwardPage({
 
     let filteredForwards = forwards;
 
-
     if (searchParams.userId !== "all") {
       const targetUserId = parseInt(searchParams.userId);
 
@@ -2192,11 +2189,7 @@ export default function ForwardPage({
     }
 
     return sortedByDb;
-  }, [
-    forwards,
-    forwardOrder,
-    searchParams,
-  ]);
+  }, [forwards, forwardOrder, searchParams]);
 
   const availableGroupData = useMemo(
     () => buildAvailableGroupData(forwards),
@@ -2530,7 +2523,6 @@ export default function ForwardPage({
         />
       )}
 
-
       {selectMode ? (
         <SelectionBar
           actions={[
@@ -2623,7 +2615,6 @@ export default function ForwardPage({
           />
         </PageToolbar>
       )}
-
 
       {batchProgress.active && (
         <div className="mb-3">

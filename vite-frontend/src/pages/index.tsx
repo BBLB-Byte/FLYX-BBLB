@@ -73,7 +73,6 @@ export default function IndexPage() {
           return;
         }
         setPasswordAllowed(res.data.password);
-
       })
       .catch(() => setPasswordAllowed(true));
   }, []);

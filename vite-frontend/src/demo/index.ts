@@ -144,7 +144,6 @@ async function answer(config: InternalAxiosRequestConfig) {
   const write = isWrite(last);
   const delta = Math.max(0, Date.now() - fixtures.recordedAt);
 
-
   if (bare === "tunnel/entry-failover/get") {
     return { code: 0, msg: "", data: { enabled: false }, ts: Date.now() };
   }
@@ -282,7 +281,6 @@ async function answer(config: InternalAxiosRequestConfig) {
   if (entries?.length && !write) {
     const hit = entries.find((e) => e.key === key) ?? entries[0];
     const cloned = structuredClone(hit.res);
-
 
     return shiftTimes(cloned, fixtures.recordedAt, delta);
   }
