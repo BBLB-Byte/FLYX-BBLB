@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.7
+## Version 1.1.8
+
+Version 1.1.8 shows the latest deploy outcome per entry server in the forward rule details: synced / pending / failed, the last success time, why an entry is pending, and the consecutive retry count. The list flags rules whose entries are pending or failed, and stale rows are removed when a rule, server, or tunnel is deleted or moved to another tunnel.
 
 Version 1.1.7 deletes the old kernel / inbound / subscription / sharing handlers and background loops that have had no callers since 1.1.0 (1372 lines), while keeping the legacy tables, old service-name resolution and shared-runtime reconciliation for upgrades.
 
