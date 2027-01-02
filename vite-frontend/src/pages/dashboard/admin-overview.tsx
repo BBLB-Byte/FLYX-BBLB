@@ -1,3 +1,4 @@
+import type { ForwardOverview } from "@/api";
 import type { InboundProbe } from "@/api/types";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 
 import {
-  getForwardList,
+  getForwardOverview,
   getNodeList,
   getNodeMonthTraffic,
   getNodeTrafficHistory,
@@ -58,14 +59,15 @@ type TunnelRow = {
   type?: number;
 };
 
-type ForwardRow = {
-  id: number;
-  name: string;
-  status?: number;
-  inFlow?: number;
-  outFlow?: number;
-  tunnelName?: string;
-  remoteAddr?: string;
+const EMPTY_FORWARD_OVERVIEW: ForwardOverview = {
+  totalCount: 0,
+  activeCount: 0,
+  pausedCount: 0,
+  totalInFlow: 0,
+  totalOutFlow: 0,
+  topForwards: [],
+  recentForwards: [],
+  pausedForwards: [],
 };
 
 function isOnline(status?: number) {
@@ -142,18 +144,24 @@ async function loadDashboardTunnels(): Promise<
 }
 
 async function loadDashboardForwards(): Promise<
-  ResourceLoadResult<ForwardRow[]>
+  ResourceLoadResult<ForwardOverview>
 > {
-  const response = await getForwardList();
+  const response = await getForwardOverview();
 
   if (response.code !== 0) {
     return { ok: false, error: response.msg?.trim() || "请求失败" };
   }
-  if (!Array.isArray(response.data)) {
-    return { ok: false, error: "转发列表返回格式错误" };
+  if (
+    !response.data ||
+    typeof response.data !== "object" ||
+    !Array.isArray(response.data.topForwards) ||
+    !Array.isArray(response.data.recentForwards) ||
+    !Array.isArray(response.data.pausedForwards)
+  ) {
+    return { ok: false, error: "转发概览返回格式错误" };
   }
 
-  return { ok: true, data: response.data as ForwardRow[] };
+  return { ok: true, data: response.data };
 }
 
 async function loadDashboardMonthTraffic(): Promise<
@@ -340,12 +348,15 @@ export default function DashboardPage() {
     reload: reloadTunnels,
   } = useDashboardResource<TunnelRow[]>([], loadDashboardTunnels);
   const {
-    data: forwards,
+    data: forwardOverview,
     updatedAt: forwardsUpdatedAt,
     error: forwardsError,
     loading: forwardsLoading,
     reload: reloadForwards,
-  } = useDashboardResource<ForwardRow[]>([], loadDashboardForwards);
+  } = useDashboardResource<ForwardOverview>(
+    EMPTY_FORWARD_OVERVIEW,
+    loadDashboardForwards,
+  );
   const {
     data: monthTraffic,
     updatedAt: monthTrafficUpdatedAt,
@@ -395,28 +406,15 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     const onlineServers = servers.filter((server) => isOnline(server.status));
     const activeTunnels = tunnels.filter((tunnel) => tunnel.status !== 0);
-    const activeForwards = forwards.filter((forward) => forward.status === 1);
-    const totalDown = forwards.reduce(
-      (sum, forward) => sum + (forward.inFlow || 0),
-      0,
-    );
-    const totalUp = forwards.reduce(
-      (sum, forward) => sum + (forward.outFlow || 0),
-      0,
-    );
+    const totalDown = forwardOverview.totalInFlow;
+    const totalUp = forwardOverview.totalOutFlow;
     const totalTraffic = totalUp + totalDown;
     const serverMonthBytes = Object.values(monthTraffic).reduce(
       (sum, pair) => sum + (pair?.[0] ?? 0) + (pair?.[1] ?? 0),
       0,
     );
-    const topForwards = [...forwards]
+    const topForwards = forwardOverview.topForwards
       .filter((forward) => (forward.inFlow || 0) + (forward.outFlow || 0) > 0)
-      .sort(
-        (a, b) =>
-          (b.inFlow || 0) +
-          (b.outFlow || 0) -
-          ((a.inFlow || 0) + (a.outFlow || 0)),
-      )
       .slice(0, 6);
     const topForwardMax = topForwards[0]
       ? (topForwards[0].inFlow || 0) + (topForwards[0].outFlow || 0)
@@ -439,8 +437,8 @@ export default function DashboardPage() {
       onlineServers: onlineServers.length,
       offlineServers: servers.length - onlineServers.length,
       activeTunnels: activeTunnels.length,
-      activeForwards: activeForwards.length,
-      pausedForwards: forwards.length - activeForwards.length,
+      activeForwards: forwardOverview.activeCount,
+      pausedForwards: forwardOverview.pausedCount,
       totalUp,
       totalDown,
       totalTraffic,
@@ -453,7 +451,7 @@ export default function DashboardPage() {
         (server) => Number(server.trafficResetDay ?? 0) > 1,
       ),
     };
-  }, [monthTraffic, servers, tunnels, forwards]);
+  }, [monthTraffic, servers, tunnels, forwardOverview]);
 
   const issues = useMemo(() => {
     const now = Date.now();
@@ -495,22 +493,23 @@ export default function DashboardPage() {
       }
     });
 
-    forwards
-      .filter((forward) => forward.status !== 1)
-      .forEach((forward) => {
-        items.push({
-          key: `forward-${forward.id}`,
-          title: forward.name,
-          detail: t("转发规则已暂停或等待下发"),
-          path: "/forward",
-          tone: "warning",
-        });
+    forwardOverview.pausedForwards.forEach((forward) => {
+      items.push({
+        key: `forward-${forward.id}`,
+        title: forward.name,
+        detail: t("转发规则已暂停或等待下发"),
+        path: "/forward",
+        tone: "warning",
       });
+    });
 
     return items
       .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "danger" ? -1 : 1))
       .slice(0, 8);
-  }, [servers, forwards, t]);
+  }, [servers, forwardOverview, t]);
+
+  const trafficUpdatedAt =
+    Math.max(monthTrafficUpdatedAt ?? 0, forwardsUpdatedAt ?? 0) || null;
 
   if (allInitialLoading) {
     return <PageLoadingState message={t("正在加载...")} />;
@@ -649,7 +648,7 @@ export default function DashboardPage() {
               ? "—"
               : forwardsPending
                 ? "…"
-                : `${stats.activeForwards}/${forwards.length}`
+                : `${stats.activeForwards}/${forwardOverview.totalCount}`
           }
           onClick={() => navigate("/forward")}
         />
@@ -675,10 +674,26 @@ export default function DashboardPage() {
       </div>
 
       <section className="mt-6 rounded-2xl border border-divider bg-content1 p-4">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("流量统计")}
-          </h2>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h2 className="text-sm font-semibold text-foreground">
+                {t("流量统计")}
+              </h2>
+              {trafficUpdatedAt && (
+                <span className="text-[11px] tabular-nums text-default-400">
+                  {t("数据更新于 {time}", {
+                    time: formatResourceUpdatedTime(trafficUpdatedAt, locale),
+                  })}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-default-400">
+              {t(
+                "服务器周期流量按各服务器重置日（面板时区）统计，转发累计流量为规则累计值，历史趋势为服务器流量分桶",
+              )}
+            </p>
+          </div>
           <button
             className="inline-flex items-center gap-1 text-xs text-default-500 hover:text-foreground"
             type="button"
@@ -784,6 +799,9 @@ export default function DashboardPage() {
           </div>
 
           <div className="min-w-0 rounded-xl border border-divider/70 bg-default-50/40 p-3 dark:bg-default-100/15">
+            <h3 className="mb-2 text-xs font-medium text-default-500">
+              {t("服务器历史流量")}
+            </h3>
             <TrafficHistoryChart
               compact
               cacheKey="all-nodes"
@@ -883,7 +901,19 @@ export default function DashboardPage() {
                       <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                         <span className="text-[10px] uppercase">{mode}</span>
                         {monthBytes > 0 && (
-                          <span>{formatTraffic(monthBytes)}</span>
+                          <span
+                            title={t(
+                              "本周期流量（每月 {day} 日重置，面板时区）",
+                              {
+                                day:
+                                  Number(server.trafficResetDay ?? 0) > 1
+                                    ? Number(server.trafficResetDay)
+                                    : 1,
+                              },
+                            )}
+                          >
+                            {formatTraffic(monthBytes)}
+                          </span>
                         )}
                       </span>
                     </div>
@@ -1008,7 +1038,7 @@ export default function DashboardPage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        {forwards.length === 0 ? (
+        {forwardOverview.recentForwards.length === 0 ? (
           <p className="py-8 text-center text-sm text-default-400">
             {forwardsUnavailable
               ? t("暂时无法获取")
@@ -1018,7 +1048,7 @@ export default function DashboardPage() {
           </p>
         ) : (
           <div className="divide-y divide-divider/70">
-            {forwards.slice(0, 8).map((forward) => (
+            {forwardOverview.recentForwards.map((forward) => (
               <button
                 key={forward.id}
                 className="flex w-full items-center gap-3 py-2.5 text-left"

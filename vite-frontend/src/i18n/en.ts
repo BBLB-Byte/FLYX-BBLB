@@ -1170,6 +1170,12 @@ export const EN_DICT: Record<string, string> = {
   服务器本周期总流量: "Server Cycle Traffic",
   "各服务器按各自计费重置日（面板时区）统计的当前周期总流量":
     "Sum of each server's current billing-cycle traffic (panel time zone).",
+  "数据更新于 {time}": "Data updated at {time}",
+  "更新于 {time}": "Updated {time}",
+  "服务器周期流量按各服务器重置日（面板时区）统计，转发累计流量为规则累计值，历史趋势为服务器流量分桶":
+    "Server cycle traffic follows each server's reset day (panel time zone); forwarding traffic is the cumulative rule total; the history trend shows per-server traffic buckets.",
+  "本周期流量（每月 {day} 日重置，面板时区）":
+    "Cycle traffic (resets on day {day} monthly, panel time zone)",
   本周期: "Cycle",
   "按面板时区统计（每月 {day} 日重置）":
     "Counted in panel time zone (resets on day {day} monthly)",

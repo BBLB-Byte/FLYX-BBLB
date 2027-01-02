@@ -92,6 +92,7 @@ export function TrafficHistoryChart({
   } | null>(null);
   const [error, setError] = useState("");
   const [all, setAll] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const loadRef = useRef<(() => Promise<void>) | null>(null);
   const fetchRef = useRef(fetchData);
 
@@ -124,6 +125,7 @@ export function TrafficHistoryChart({
           hasData = true;
           setData({ key: cacheKey, traffic: res.data });
           setError("");
+          setUpdatedAt(Date.now());
         } else if (!hasData) {
           setError(res.msg || t("加载失败"));
         }
@@ -171,6 +173,13 @@ export function TrafficHistoryChart({
         )
       : "";
   const shouldShowBreakdown = showBreakdown ?? !compact;
+  const updatedTime = updatedAt
+    ? new Date(updatedAt).toLocaleTimeString(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 
   return (
     <div className={compact ? "space-y-2.5" : "space-y-3"}>
@@ -185,6 +194,7 @@ export function TrafficHistoryChart({
         />
         <span className="text-xs text-default-400">
           {t("{range}的流量", { range: rangeHint[range] })}
+          {updatedTime ? ` · ${t("更新于 {time}", { time: updatedTime })}` : ""}
         </span>
       </div>
 
