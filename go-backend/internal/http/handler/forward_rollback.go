@@ -180,15 +180,31 @@ func (h *Handler) retryPendingForwardCleanupForNode(nodeID int64) {
 	}
 }
 
+type forwardCleanupTaskRunOutcome int
+
+const (
+	forwardCleanupTaskRunSkipped forwardCleanupTaskRunOutcome = iota
+	forwardCleanupTaskRunCompleted
+	forwardCleanupTaskRunFailed
+)
+
 // runForwardCleanupTask executes one listed task, allowing only a single
 // in-flight execution per task key. A second caller that listed the same task
 // (timer tick vs reconnect, say) is skipped instead of racing with the first.
 func (h *Handler) runForwardCleanupTask(task model.ForwardCleanupTask) error {
+	_, err := h.runForwardCleanupTaskObserved(task)
+	return err
+}
+
+// runForwardCleanupTaskObserved is the shared single-task runner. Besides the
+// error, it tells the admin retry path whether this call actually completed the
+// task or skipped it because another worker owns it / it changed meanwhile.
+func (h *Handler) runForwardCleanupTaskObserved(task model.ForwardCleanupTask) (forwardCleanupTaskRunOutcome, error) {
 	if h == nil || h.repo == nil {
-		return errors.New("handler not initialized")
+		return forwardCleanupTaskRunFailed, errors.New("handler not initialized")
 	}
 	if !h.claimForwardCleanupTask(task.TaskKey) {
-		return nil
+		return forwardCleanupTaskRunSkipped, nil
 	}
 	defer h.releaseForwardCleanupTask(task.TaskKey)
 
@@ -196,15 +212,18 @@ func (h *Handler) runForwardCleanupTask(task model.ForwardCleanupTask) error {
 	// completed, dropped with its node, or updated by an earlier retry.
 	current, err := h.repo.GetForwardCleanupTask(task.TaskKey)
 	if err != nil {
-		return err
+		return forwardCleanupTaskRunFailed, err
 	}
 	if current == nil {
-		return nil
+		return forwardCleanupTaskRunSkipped, nil
 	}
 	if current.Attempts != task.Attempts || current.UpdatedTime != task.UpdatedTime {
-		return nil
+		return forwardCleanupTaskRunSkipped, nil
 	}
-	return h.executeForwardCleanupTask(*current)
+	if err := h.executeForwardCleanupTask(*current); err != nil {
+		return forwardCleanupTaskRunFailed, err
+	}
+	return forwardCleanupTaskRunCompleted, nil
 }
 
 func (h *Handler) claimForwardCleanupTask(taskKey string) bool {

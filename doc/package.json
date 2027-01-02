@@ -1,7 +1,7 @@
 {
   "name": "flyx-bblb-docs",
   "private": true,
-  "version": "2.1.2",
+  "version": "2.1.3",
   "type": "module",
   "scripts": {
     "dev": "vitepress dev",

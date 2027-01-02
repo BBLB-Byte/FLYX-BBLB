@@ -21,9 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 2.1.2
+## Version 2.1.3
 
-Version 2.1.2 fixes three edge cases: pipe-format import now requires a complete decimal entry port in 1-65535 and rejects extra `|` fields; NY import error ranges no longer include the first line of the following valid JSON object; and the admin "retry all cleanup tasks" request now resets and processes every pending task when `taskKey` is omitted.
+Version 2.1.3 fixes admin cleanup-task retries: a specific `taskKey` runs that task directly instead of being queued behind other due tasks in the 20-task background batch; omitting `taskKey` loops through every task reset by the request while the background loop keeps its 20-task limit. The API now reports processed, failed, partial and remaining state instead of ignoring execution errors, and concurrent manual/background retries do not duplicate cleanup commands.
 
 Version 2.0.0 is the milestone release that collects everything since the 1.1.0 pure-forwarding slim-down: per-entry deploy status, background job status, compact dashboard overview endpoints (forwards / servers / tunnels), the large-file splits and the consistency regression tests. This release finishes the frontend split (forward batch actions hook, server monitor modal components) and adds a multi-entry offline / reconnect consistency test.
 
