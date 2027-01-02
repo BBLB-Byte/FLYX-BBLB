@@ -588,6 +588,7 @@ func setupNftablesHandler(t *testing.T) nftablesTestFixture {
 	if err != nil {
 		t.Fatalf("open repo: %v", err)
 	}
+	t.Cleanup(func() { _ = r.Close() })
 
 	h := New(r, "test-secret")
 	now := time.Now().UnixMilli()

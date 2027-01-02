@@ -286,3 +286,6 @@ doc/.vitepress/cache/
 
 # Playwright output
 test-results/
+
+# GeoIP databases downloaded by tests/runtime
+*.mmdb

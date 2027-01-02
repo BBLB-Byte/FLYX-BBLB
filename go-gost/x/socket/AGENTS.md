@@ -1,41 +1,46 @@
 # GOST SOCKET KNOWLEDGE BASE
 
-**Generated:** Fri Mar 20 2026
-**Commit:** f45f960
-**Branch:** main
-**Tag:** 2.1.9-beta6
+**Project:** FLYX-BBLB Agent
+**Stack:** Go 1.25.0, GOST core, gorilla/websocket
+**Module root:** `go-gost/x/` (independent module; main agent is `go-gost/`)
 
 ## OVERVIEW
-WebSocket reporter and socket utilities for panel integration.
-**Stack:** Go, GOST core, gorilla/websocket.
+WebSocket reporter and socket utilities that connect the Agent to the panel.
+The reporter dispatches service commands and sends telemetry/command responses.
 
 ## STRUCTURE
-```
-socket/
-├── websocket_reporter.go  # Agent-to-panel telemetry (1504 LOC)
-├── service.go             # Socket service orchestration (534 LOC)
-├── socket.go              # Core socket interface
-├── udp.go                 # UDP socket handling
-├── packet.go              # Packet framing
-└── packetconn.go          # Packet connection wrapper
-```
+| File | Role |
+|------|------|
+| `websocket_reporter.go` | Agent-to-panel telemetry and command dispatch |
+| `service.go` | Service create/update/delete/pause/resume orchestration |
+| `kernel_commands.go` | Kernel command handling |
+| `host_facts.go`, `tuning*.go` | Host inventory and tuning helpers |
+| `traffic_guard.go` | Agent-side traffic guard persistence |
 
 ## WHERE TO LOOK
 | Task | Location | Notes |
 |------|----------|-------|
-| **Panel Reporting** | `websocket_reporter.go` | Real-time system info (CPU, mem, uptime) every 2s |
-| **Command Handling** | `websocket_reporter.go` | Processes `AddService`, `UpgradeAgent`, etc. |
+| Panel reporting | `websocket_reporter.go` | Real-time system info and command responses |
+| Command handling | `websocket_reporter.go` | `AddService`, `UpdateService`, `DeleteService`, `KernelApply`, upgrade, etc. |
+| Service rollback | `service.go` | `updateServices` restores previous runtime on parse/register failure |
 
 ## CONVENTIONS
-- Inherits from parent `go-gost/x/` conventions.
-- Low-level network primitives.
-- All panel communication is AES-encrypted using node `secret`.
-
-## ANTI-PATTERNS
-- DO NOT EDIT generated protobuf.
+- All panel communication is AES-encrypted using the node `secret` as PSK.
+- `go-gost/x` has its own `go.mod`; run Go commands from that directory.
+- Do not edit generated protobuf files under `internal/util/grpc/proto/`.
 
 ## COMMANDS
 ```bash
-cd go-gost
-go test ./x/socket/...
+# Module containing this package
+cd go-gost/x
+go test ./socket/...
+go test ./...
+
+# Main agent module (uses x via replace ./x)
+cd ../..
+go test ./...
+CGO_ENABLED=0 go build .
 ```
+
+On non-Linux hosts some OS-specific socket tests cannot compile; CI runs the
+full `go test ./...` matrix on Linux with Go 1.25.

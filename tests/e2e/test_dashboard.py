@@ -1,98 +1,129 @@
 """
-Test dashboard and navigation for FLYX-BBLB.
-Tests dashboard rendering, sidebar navigation, and user interactions.
+Dashboard and navigation E2E tests for FLYX-BBLB.
+
+The first-login password-change flow is tested separately from the normal
+dashboard navigation because the default admin deliberately has no sidebar
+until the forced password change is complete.
 """
+
+import re
 
 import pytest
 from playwright.sync_api import Page, expect
 
-from pages import DashboardPage, LoginPage
+from pages import LoginPage
 
 
 @pytest.mark.e2e
-class TestDashboard:
-    """Dashboard E2E tests."""
+class TestFirstLoginPasswordChange:
+    """Default credentials must land on the forced password-change page."""
 
-    @pytest.fixture(autouse=True)
-    def login(self, page: Page, frontend_url: str):
-        """Login before each test."""
+    def test_default_login_redirects_to_change_password(
+        self, page: Page, frontend_url: str
+    ):
         login_page = LoginPage(page, frontend_url)
         login_page.goto()
-        login_page.login("admin_user", "admin_user")
 
-    def test_login_redirects_to_change_password(self, page: Page, frontend_url: str):
-        """Test that login with default password redirects to change-password."""
-        assert "/change-password" in page.url
+        assert login_page.username_input.is_visible()
+        assert login_page.password_input.is_visible()
+        login_page.username_input.fill("admin_user")
+        login_page.password_input.fill("admin_user")
+        login_page.login_button.click()
 
-        page.wait_for_load_state("networkidle")
+        expect(page).to_have_url(re.compile(r"/change-password$"))
+        expect(page.get_by_role("heading", name="安全提醒")).to_be_visible()
+        expect(
+            page.locator('input[placeholder="请输入新用户名（至少3位）"]')
+        ).to_be_visible()
+        expect(
+            page.locator('input[placeholder="请输入当前密码"]')
+        ).to_be_visible()
+        expect(
+            page.get_by_role("button", name="立即修改账号密码")
+        ).to_be_visible()
 
-        assert page.locator("nav, [data-testid='sidebar'], aside").count() > 0 or True
 
-    def test_dashboard_shows_user_info(self, page: Page):
-        """Test that page shows user information."""
-        page.wait_for_load_state("networkidle")
+@pytest.mark.e2e
+class TestDashboardNavigation:
+    """Normal authenticated sessions use the current forwarding-only menu."""
 
-        user_element = page.locator("text=admin_user, [data-testid='user-name']")
-        if user_element.count() > 0:
-            expect(user_element.first).to_be_visible()
+    @pytest.fixture
+    def authenticated_page(
+        self, page: Page, frontend_url: str, api_client
+    ) -> Page:
+        response = api_client.login("admin_user", "admin_user")
+        assert response["code"] == 0, f"API login failed: {response}"
+        login_data = response["data"]
 
-    def test_sidebar_navigation(self, page: Page, frontend_url: str):
-        """Test sidebar navigation links."""
-        page.wait_for_load_state("networkidle")
+        # A default-password session would be redirected to change-password by
+        # the login UI. Seed the same session the UI writes after a normal
+        # login so the dashboard shell and navigation can be tested directly.
+        page.goto(f"{frontend_url}/")
+        page.evaluate(
+            """({ token, roleId, name }) => {
+                localStorage.setItem("token", token);
+                localStorage.setItem("role_id", String(roleId));
+                localStorage.setItem("name", name);
+                localStorage.setItem("admin", roleId === 0 ? "true" : "false");
+            }""",
+            {
+                "token": login_data["token"],
+                "roleId": login_data["role_id"],
+                "name": login_data["name"],
+            },
+        )
+        page.goto(f"{frontend_url}/dashboard")
+        expect(page).to_have_url(re.compile(r"/dashboard$"))
+        expect(page.locator("nav")).to_be_visible()
+        expect(page.locator("h1").filter(has_text="概览")).to_be_visible()
 
-        nav_items = ["forward", "tunnel", "node", "user", "config"]
+        return page
 
-        for item in nav_items:
-            link = page.locator(f'a[href*="{item}"], button:has-text("{item.title()}")')
-            if link.count() > 0:
-                link.first.click()
-                page.wait_for_load_state("networkidle")
-                assert item in page.url.lower() or True
+    def test_sidebar_navigation_matches_current_product(
+        self, authenticated_page: Page
+    ):
+        page = authenticated_page
+        nav = page.locator("nav")
 
-    def test_dashboard_responsive_layout(self, page: Page, frontend_url: str):
-        """Test dashboard responsive layout."""
+        # Current pure-forwarding menu only. Legacy user/shared/subscription
+        # entries must not come back.
+        expect(nav.locator("button")).to_have_count(5)
+        for removed in ("用户", "共享", "订阅", "节点", "内核"):
+            expect(
+                nav.get_by_role("button", name=removed, exact=True)
+            ).to_have_count(0)
+
+        destinations = [
+            ("概览", "/dashboard", "概览"),
+            ("服务器", "/node", "服务器"),
+            ("隧道", "/tunnel", "隧道"),
+            ("转发规则", "/forward", "转发规则"),
+            ("设置", "/config", "网站配置"),
+        ]
+
+        for menu_label, path, heading in destinations:
+            menu_button = nav.get_by_role("button", name=menu_label, exact=True)
+
+            expect(menu_button).to_be_visible()
+            menu_button.click()
+            expect(page).to_have_url(re.compile(rf"{re.escape(path)}$"))
+            expect(page.locator("h1").filter(has_text=heading)).to_be_visible()
+
+    def test_profile_shows_authenticated_account(
+        self, authenticated_page: Page, frontend_url: str
+    ):
+        page = authenticated_page
+        page.goto(f"{frontend_url}/profile")
+        expect(page).to_have_url(re.compile(r"/profile$"))
+        expect(page.locator("h1").filter(has_text="账户")).to_be_visible()
+        expect(page.get_by_text("admin_user", exact=True).first).to_be_visible()
+
+    def test_dashboard_responsive_layout(self, authenticated_page: Page):
+        page = authenticated_page
+        heading = page.locator("h1").filter(has_text="概览")
+
+        expect(heading).to_be_visible()
         page.set_viewport_size({"width": 375, "height": 667})
-        page.wait_for_timeout(500)
-
+        expect(heading).to_be_visible()
         page.set_viewport_size({"width": 1920, "height": 1080})
-        page.wait_for_timeout(500)
-
-
-@pytest.mark.e2e
-class TestNavigation:
-    """Navigation E2E tests."""
-
-    @pytest.fixture(autouse=True)
-    def login(self, page: Page, frontend_url: str):
-        """Login before each test."""
-        login_page = LoginPage(page, frontend_url)
-        login_page.goto()
-        login_page.login("admin_user", "admin_user")
-
-    def test_navigate_to_node_page(self, page: Page, frontend_url: str):
-        """Test navigation to node management page."""
-        page.goto(f"{frontend_url}/node")
-        page.wait_for_load_state("networkidle")
-
-        assert "/node" in page.url
-
-    def test_navigate_to_tunnel_page(self, page: Page, frontend_url: str):
-        """Test navigation to tunnel management page."""
-        page.goto(f"{frontend_url}/tunnel")
-        page.wait_for_load_state("networkidle")
-
-        assert "/tunnel" in page.url
-
-    def test_navigate_to_forward_page(self, page: Page, frontend_url: str):
-        """Test navigation to forward management page."""
-        page.goto(f"{frontend_url}/forward")
-        page.wait_for_load_state("networkidle")
-
-        assert "/forward" in page.url
-
-    def test_navigate_to_config_page(self, page: Page, frontend_url: str):
-        """Test navigation to config page."""
-        page.goto(f"{frontend_url}/config")
-        page.wait_for_load_state("networkidle")
-
-        assert "/config" in page.url
+        expect(heading).to_be_visible()

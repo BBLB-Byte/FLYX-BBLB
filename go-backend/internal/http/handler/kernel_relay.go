@@ -415,17 +415,13 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 	}
 	if isNftTunnel {
 		if err := h.reconcileNftablesNodeByRequest(entryNodes[0]); err != nil {
-			_ = h.deleteForwardByID(forwardID)
-			return 0, err
+			return 0, h.rollbackFailedForwardCreate(created, tunnel, entryNodes, true, forwardServiceSyncResult{}, err)
 		}
 		return forwardID, nil
 	}
-	if err := h.syncForwardServices(created, "UpdateService", true); err != nil {
-		_ = h.deleteForwardByID(forwardID)
-		if tunnelIsRealm(tunnel) && len(entryNodes) > 1 {
-			_, _ = h.syncRealmNodes(entryNodes, nil)
-		}
-		return 0, err
+	syncResult, _, err := h.syncForwardServicesDetailed(created, "UpdateService", true)
+	if err != nil {
+		return 0, h.rollbackFailedForwardCreate(created, tunnel, entryNodes, false, syncResult, err)
 	}
 	return forwardID, nil
 }

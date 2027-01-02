@@ -18,14 +18,13 @@ tests/e2e/
 │   └── api_client.py    # Backend API client
 ├── test_auth.py         # Authentication tests
 ├── test_api.py          # API endpoint tests
-├── test_dashboard.py    # Dashboard UI tests
-└── test_user_ui.py      # User management UI tests
+└── test_dashboard.py    # First-login + forwarding-only navigation tests
 ```
 
 ## Prerequisites
 
 - Python 3.11+
-- Go 1.24+ (for backend)
+- Go 1.25+ (for all Go modules)
 - Node.js 18+ (for frontend)
 
 ## Setup
@@ -85,6 +84,17 @@ python with_server.py \
   --server "pnpm run dev" --port 3000 --cwd vite-frontend \
   -- pytest -v
 ```
+
+## Authentication behavior
+
+The seeded `admin_user` / `admin_user` account is intentionally forced to
+`/change-password`. Navigation tests seed the normal admin session from the API
+so they do not mutate that account, and verify the current five-item
+forwarding-only menu (`概览`, `服务器`, `隧道`, `转发规则`, `设置`). Legacy user,
+shared, subscription, node, and kernel menus are rejected explicitly.
+
+If the backend or frontend is not running, the shared fixture skips the E2E
+suite with a clear message naming the unavailable port.
 
 ## Test Markers
 

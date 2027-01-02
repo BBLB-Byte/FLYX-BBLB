@@ -81,6 +81,12 @@ import {
   convertNyItemToForwardInput,
   parseNyFormatData,
 } from "@/pages/forward/import-format";
+import {
+  buildForwardImportResult,
+  evaluateForwardMutation,
+  failedForwardImportResult,
+  type ForwardImportResult,
+} from "@/pages/forward/import-result";
 import { buildForwardOrder, FORWARD_ORDER_KEY } from "@/pages/forward/order";
 import { PageLoadingState } from "@/components/page-state";
 import {
@@ -328,14 +334,7 @@ export default function ForwardPage({
   const [selectedTunnelForImport, setSelectedTunnelForImport] = useState<
     number | null
   >(null);
-  const [importResults, setImportResults] = useState<
-    Array<{
-      line: string;
-      success: boolean;
-      message: string;
-      forwardName?: string;
-    }>
-  >([]);
+  const [importResults, setImportResults] = useState<ForwardImportResult[]>([]);
 
   // 表单状态
   const [form, setForm] = useState<ForwardForm>({
@@ -1073,7 +1072,7 @@ export default function ForwardPage({
         ? forwards.find((f) => f.id === form.id)?.updatedTime
         : undefined;
 
-      let res: { code: number; msg: string };
+      let res: { code: number; msg: string; data?: unknown };
 
       if (isEdit) {
         const updateData = {
@@ -1105,23 +1104,23 @@ export default function ForwardPage({
 
         res = await createForward(createData);
       }
-      if (res.code === 0) {
-        const warningItems = Array.isArray((res as any).data?.warnings)
-          ? (res as any).data.warnings
-              .map((item: unknown) =>
-                typeof item === "string" ? item.trim() : "",
-              )
-              .filter((item: string) => item)
-          : [];
+      const evaluation = evaluateForwardMutation(res);
 
-        warningItems.forEach((warning: string) => {
+      if (evaluation.outcome !== "failed") {
+        evaluation.warnings.forEach((warning: string) => {
           toast(warning, {
             icon: "⚠️",
             duration: 5000,
           });
         });
         invalidatePageCache("relay-lines", "inbound", "admin-overview");
-        toast.success(isEdit ? "修改成功" : "创建成功");
+        const successLabel = isEdit ? "修改成功" : "创建成功";
+
+        toast.success(
+          evaluation.outcome === "warning"
+            ? `${successLabel}，有警告`
+            : successLabel,
+        );
         setModalOpen(false);
         await refreshForwardList(false);
       } else {
@@ -1530,6 +1529,10 @@ export default function ForwardPage({
     setImportResults([]);
 
     try {
+      const appendResult = (result: ForwardImportResult) => {
+        setImportResults((prev) => [result, ...prev]);
+      };
+
       if (importFormat === "ny") {
         const parsedItems = parseNyFormatData(importData);
 
@@ -1541,35 +1544,33 @@ export default function ForwardPage({
           return;
         }
 
-        for (const item of parsedItems) {
+        for (let index = 0; index < parsedItems.length; index++) {
+          const item = parsedItems[index];
+          const lineNumber = index + 1;
+
           if (item.error) {
-            setImportResults((prev) => [
-              {
-                line: item.line,
-                success: false,
-                message: item.error || "解析失败",
-              },
-              ...prev,
-            ]);
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
+                item.line,
+                item.error || "解析失败",
+              ),
+            );
 
             continue;
           }
 
           if (!item.parsed) {
-            setImportResults((prev) => [
-              {
-                line: item.line,
-                success: false,
-                message: "解析失败",
-              },
-              ...prev,
-            ]);
+            appendResult(
+              failedForwardImportResult(lineNumber, item.line, "解析失败"),
+            );
 
             continue;
           }
 
           const parsedNyItem = item.parsed;
           const nyForwardInput = convertNyItemToForwardInput(parsedNyItem);
+          const successMessage = `创建成功 (${parsedNyItem.dest.length}个目标)`;
 
           try {
             const response = await createForward({
@@ -1580,70 +1581,61 @@ export default function ForwardPage({
               strategy: nyForwardInput.strategy,
             });
 
-            if (response.code === 0) {
-              setImportResults((prev) => [
-                {
-                  line: item.line,
-                  success: true,
-                  message: `创建成功 (${parsedNyItem.dest.length}个目标)`,
-                  forwardName: nyForwardInput.name,
-                },
-                ...prev,
-              ]);
-            } else {
-              setImportResults((prev) => [
-                {
-                  line: item.line,
-                  success: false,
-                  message: response.msg || "创建失败",
-                },
-                ...prev,
-              ]);
-            }
+            appendResult(
+              buildForwardImportResult(
+                lineNumber,
+                item.line,
+                nyForwardInput.name,
+                response,
+                successMessage,
+              ),
+            );
           } catch {
-            setImportResults((prev) => [
-              {
-                line: item.line,
-                success: false,
-                message: "网络错误，创建失败",
-              },
-              ...prev,
-            ]);
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
+                item.line,
+                "网络错误，创建失败",
+                nyForwardInput.name,
+              ),
+            );
           }
         }
       } else {
-        const lines = importData
-          .trim()
-          .split("\n")
-          .filter((line) => line.trim());
+        const rawLines = importData.split(/\r?\n/);
 
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
+        for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
+          const line = rawLines[lineIndex].trim();
+
+          if (!line) continue;
+
+          const lineNumber = lineIndex + 1;
           const parts = line.split("|");
 
           if (parts.length < 2) {
-            setImportResults((prev) => [
-              {
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
                 line,
-                success: false,
-                message: "格式错误：需要至少包含目标地址和规则名称",
-              },
-              ...prev,
-            ]);
+                "格式错误：需要至少包含目标地址和规则名称",
+                parts[1]?.trim() || undefined,
+              ),
+            );
             continue;
           }
 
           const [remoteAddr, name, inPort] = parts;
+          const ruleName = name.trim();
 
-          if (!remoteAddr.trim() || !name.trim()) {
-            setImportResults((prev) => [
-              {
+          if (!remoteAddr.trim() || !ruleName) {
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
                 line,
-                success: false,
-                message: "目标地址和规则名称不能为空",
-              },
-              ...prev,
-            ]);
+                "目标地址和规则名称不能为空",
+                ruleName || undefined,
+              ),
+            );
             continue;
           }
 
@@ -1654,15 +1646,14 @@ export default function ForwardPage({
           );
 
           if (!isValidFormat) {
-            setImportResults((prev) => [
-              {
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
                 line,
-                success: false,
-                message:
-                  "目标地址格式错误，应为 地址:端口 格式，多个地址用逗号分隔",
-              },
-              ...prev,
-            ]);
+                "目标地址格式错误，应为 地址:端口 格式，多个地址用逗号分隔",
+                ruleName,
+              ),
+            );
             continue;
           }
 
@@ -1673,56 +1664,45 @@ export default function ForwardPage({
               const port = parseInt(inPort.trim());
 
               if (isNaN(port) || port < 1 || port > 65535) {
-                setImportResults((prev) => [
-                  {
+                appendResult(
+                  failedForwardImportResult(
+                    lineNumber,
                     line,
-                    success: false,
-                    message: "入口端口格式错误，应为1-65535之间的数字",
-                  },
-                  ...prev,
-                ]);
+                    "入口端口格式错误，应为1-65535之间的数字",
+                    ruleName,
+                  ),
+                );
                 continue;
               }
               portNumber = port;
             }
 
             const response = await createForward({
-              name: name.trim(),
+              name: ruleName,
               tunnelId: selectedTunnelForImport,
               inPort: portNumber,
               remoteAddr: remoteAddr.trim(),
               strategy: "fifo",
             });
 
-            if (response.code === 0) {
-              setImportResults((prev) => [
-                {
-                  line,
-                  success: true,
-                  message: "创建成功",
-                  forwardName: name.trim(),
-                },
-                ...prev,
-              ]);
-            } else {
-              setImportResults((prev) => [
-                {
-                  line,
-                  success: false,
-                  message: response.msg || "创建失败",
-                },
-                ...prev,
-              ]);
-            }
-          } catch {
-            setImportResults((prev) => [
-              {
+            appendResult(
+              buildForwardImportResult(
+                lineNumber,
                 line,
-                success: false,
-                message: "网络错误，创建失败",
-              },
-              ...prev,
-            ]);
+                ruleName,
+                response,
+                "创建成功",
+              ),
+            );
+          } catch {
+            appendResult(
+              failedForwardImportResult(
+                lineNumber,
+                line,
+                "网络错误，创建失败",
+                ruleName,
+              ),
+            );
           }
         }
       }

@@ -223,6 +223,7 @@ func autoMigrateModels(db *gorm.DB) error {
 		&model.UserQuota{},
 		&model.Forward{},
 		&model.ForwardPort{},
+		&model.ForwardCleanupTask{},
 		&model.Node{},
 		&model.NodeSSHConfig{},
 		&model.NodeUninstall{},

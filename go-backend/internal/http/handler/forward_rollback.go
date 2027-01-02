@@ -1,0 +1,214 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"go-backend/internal/store/model"
+	"go-backend/internal/store/repo"
+)
+
+const forwardCleanupRetryInterval = 30 * time.Second
+
+// rollbackFailedForwardCreate removes the just-created database row and the
+// runtime state already pushed by the failed creation. Cleanup failures are
+// persisted per node so they can be retried after reconnects or by the
+// background cleanup loop.
+func (h *Handler) rollbackFailedForwardCreate(
+	forward *forwardRecord,
+	tunnel *tunnelRecord,
+	entryNodeIDs []int64,
+	nftMode bool,
+	syncResult forwardServiceSyncResult,
+	cause error,
+) error {
+	if h == nil || h.repo == nil || forward == nil {
+		return cause
+	}
+	if deleteErr := h.deleteForwardByID(forward.ID); deleteErr != nil {
+		return fmt.Errorf("%v；删除已创建的转发记录失败: %w", cause, deleteErr)
+	}
+
+	cleanupIssues := make([]string, 0)
+	recordIssue := func(nodeID int64, mode string, names []string, cleanupErr error) {
+		saveErr := h.queueForwardCleanupTask(forward.ID, nodeID, mode, names, cleanupErr)
+		if saveErr != nil {
+			cleanupIssues = append(cleanupIssues, fmt.Sprintf("服务器 %d 回滚失败: %v；保存待重试任务失败: %v", nodeID, cleanupErr, saveErr))
+			return
+		}
+		cleanupIssues = append(cleanupIssues, fmt.Sprintf("服务器 %d 回滚失败: %v；已记录待重试任务", nodeID, cleanupErr))
+	}
+
+	switch {
+	case nftMode:
+		nodes := uniqueInt64s(entryNodeIDs)
+		if len(nodes) > 0 {
+			if err := h.syncNftablesNode(nodes[0]); err != nil {
+				recordIssue(nodes[0], repo.ForwardCleanupModeNftables, nil, err)
+			}
+		}
+	case tunnelIsRealm(tunnel):
+		for _, nodeID := range uniqueInt64s(entryNodeIDs) {
+			if nodeID <= 0 {
+				continue
+			}
+			warnings, err := h.syncRealmNodes([]int64{nodeID}, nil)
+			if err != nil {
+				recordIssue(nodeID, repo.ForwardCleanupModeRealm, nil, err)
+				continue
+			}
+			if len(warnings) > 0 {
+				// The node is offline. Its kernel config is rendered from the
+				// database on reconnect, so no pending task is required.
+				log.Printf("forward create rollback deferred realm cleanup forward_id=%d node_id=%d: %s", forward.ID, nodeID, strings.Join(warnings, "；"))
+			}
+		}
+	default:
+		for _, nodeID := range uniqueInt64s(entryNodeIDs) {
+			names := syncResult.ServiceNamesByNode[nodeID]
+			if len(names) == 0 {
+				continue
+			}
+			if err := h.deleteForwardServiceNamesOnNode(nodeID, names); err != nil {
+				recordIssue(nodeID, repo.ForwardCleanupModeGOST, names, err)
+			}
+		}
+	}
+
+	if len(cleanupIssues) > 0 {
+		return fmt.Errorf("%v；%s", cause, strings.Join(cleanupIssues, "；"))
+	}
+	return cause
+}
+
+func (h *Handler) queueForwardCleanupTask(forwardID, nodeID int64, mode string, names []string, cleanupErr error) error {
+	if h == nil || h.repo == nil {
+		return errors.New("handler not initialized")
+	}
+	if cleanupErr == nil {
+		cleanupErr = errors.New("unknown cleanup error")
+	}
+	task := &model.ForwardCleanupTask{
+		ForwardID:    forwardID,
+		NodeID:       nodeID,
+		Mode:         strings.TrimSpace(mode),
+		ServiceNames: strings.Join(names, "\n"),
+		LastError:    cleanupErr.Error(),
+		Attempts:     1,
+	}
+	if err := h.repo.SaveForwardCleanupTask(task); err != nil {
+		return err
+	}
+	log.Printf("forward cleanup queued forward_id=%d node_id=%d mode=%s error=%v", forwardID, nodeID, mode, cleanupErr)
+	return nil
+}
+
+func (h *Handler) retryPendingForwardCleanups() {
+	if h == nil || h.repo == nil {
+		return
+	}
+	tasks, err := h.repo.ListForwardCleanupTasks()
+	if err != nil {
+		log.Printf("forward cleanup task lookup failed: %v", err)
+		return
+	}
+	for _, task := range tasks {
+		if err := h.executeForwardCleanupTask(task); err != nil {
+			log.Printf("forward cleanup retry failed task=%s node=%d mode=%s: %v", task.TaskKey, task.NodeID, task.Mode, err)
+		}
+	}
+}
+
+func (h *Handler) retryPendingForwardCleanupForNode(nodeID int64) {
+	if h == nil || h.repo == nil || nodeID <= 0 {
+		return
+	}
+	tasks, err := h.repo.ListForwardCleanupTasksByNode(nodeID)
+	if err != nil {
+		log.Printf("forward cleanup task lookup failed node=%d: %v", nodeID, err)
+		return
+	}
+	for _, task := range tasks {
+		if err := h.executeForwardCleanupTask(task); err != nil {
+			log.Printf("forward cleanup reconnect retry failed task=%s node=%d mode=%s: %v", task.TaskKey, nodeID, task.Mode, err)
+		}
+	}
+}
+
+func (h *Handler) executeForwardCleanupTask(task model.ForwardCleanupTask) error {
+	if h == nil || h.repo == nil {
+		return errors.New("handler not initialized")
+	}
+	node, err := h.getNodeRecord(task.NodeID)
+	if err != nil {
+		return err
+	}
+	if node == nil || node.Status != 1 {
+		return nil
+	}
+
+	var cleanupErr error
+	switch strings.TrimSpace(task.Mode) {
+	case repo.ForwardCleanupModeGOST:
+		cleanupErr = h.deleteForwardServiceNamesOnNode(task.NodeID, splitCleanupServiceNames(task.ServiceNames))
+	case repo.ForwardCleanupModeRealm:
+		var warnings []string
+		warnings, cleanupErr = h.syncRealmNodes([]int64{task.NodeID}, nil)
+		if cleanupErr == nil && len(warnings) > 0 {
+			cleanupErr = errors.New(strings.Join(warnings, "；"))
+		}
+	case repo.ForwardCleanupModeNftables:
+		cleanupErr = h.syncNftablesNode(task.NodeID)
+	default:
+		cleanupErr = fmt.Errorf("unknown forward cleanup mode %q", task.Mode)
+	}
+	if cleanupErr == nil {
+		return h.repo.DeleteForwardCleanupTask(task.TaskKey)
+	}
+
+	task.Attempts++
+	task.LastError = cleanupErr.Error()
+	task.UpdatedTime = time.Now().UnixMilli()
+	if saveErr := h.repo.SaveForwardCleanupTask(&task); saveErr != nil {
+		return errors.Join(cleanupErr, saveErr)
+	}
+	return cleanupErr
+}
+
+func splitCleanupServiceNames(raw string) []string {
+	parts := strings.Split(raw, "\n")
+	names := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		name := strings.TrimSpace(part)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	return names
+}
+
+func (h *Handler) runForwardCleanupLoop(ctx context.Context) {
+	defer h.jobsWG.Done()
+	h.retryPendingForwardCleanups()
+
+	ticker := time.NewTicker(forwardCleanupRetryInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			h.retryPendingForwardCleanups()
+		}
+	}
+}

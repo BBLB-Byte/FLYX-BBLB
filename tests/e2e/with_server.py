@@ -67,6 +67,7 @@ class ServerProcess:
         self.name = name or f"server-{port}"
         self.ready_timeout = ready_timeout
         self.process: Optional[subprocess.Popen] = None
+        self.log_handle = None
 
     def start(self) -> bool:
         """Start the server process."""
@@ -77,14 +78,18 @@ class ServerProcess:
         print(f"[{self.name}] Working directory: {self.cwd or '.'}", file=sys.stderr)
         print(f"[{self.name}] Expecting port: {self.port}", file=sys.stderr)
 
+        # Drain server output to a file. PIPE buffers are never read by this
+        # launcher and can fill up after a few page loads, blocking the server.
+        log_dir = Path(self.cwd) if self.cwd else Path.cwd()
+        self.log_handle = open(log_dir / f"e2e-{self.name}.log", "ab")
         self.process = subprocess.Popen(
             self.command,
             shell=True,
             cwd=self.cwd,
             env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            preexec_fn=os.setsid,
+            stdout=self.log_handle,
+            stderr=subprocess.STDOUT,
+            preexec_fn=os.setsid if os.name != "nt" else None,
         )
 
         if wait_for_port(self.port, timeout=self.ready_timeout):
@@ -99,14 +104,31 @@ class ServerProcess:
         """Stop the server process."""
         if self.process:
             try:
-                os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
-                self.process.wait(timeout=5)
+                if os.name == "nt":
+                    # Shell=True starts a child tree (go run / pnpm spawn more
+                    # processes), so stop the whole tree rather than only cmd.
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(self.process.pid)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                    self.process.wait(timeout=5)
+                else:
+                    os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
+                    self.process.wait(timeout=5)
             except Exception:
                 try:
-                    os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
+                    if os.name == "nt":
+                        self.process.kill()
+                    else:
+                        os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
                 except Exception:
                     pass
             self.process = None
+            if self.log_handle is not None:
+                self.log_handle.close()
+                self.log_handle = None
             print(f"[{self.name}] Stopped", file=sys.stderr)
 
     def is_running(self) -> bool:

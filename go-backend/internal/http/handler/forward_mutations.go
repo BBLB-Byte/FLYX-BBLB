@@ -124,13 +124,10 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
-	syncWarnings, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
+	syncResult, syncWarnings, err := h.syncForwardServicesDetailed(createdForward, "UpdateService", true)
 	if err != nil {
-		_ = h.deleteForwardByID(forwardID)
-		if tunnelIsRealm(tunnel) && len(entryNodes) > 1 {
-			_, _ = h.syncRealmNodes(entryNodes, nil)
-		}
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		rollbackErr := h.rollbackFailedForwardCreate(createdForward, tunnel, entryNodes, isNftTunnel, syncResult, err)
+		response.WriteJSON(w, response.ErrDefault(rollbackErr.Error()))
 		return
 	}
 	if len(syncWarnings) > 0 {

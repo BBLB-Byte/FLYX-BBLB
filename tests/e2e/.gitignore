@@ -33,3 +33,5 @@ blob-report/
 # Misc
 *.log
 .DS_Store
+# Editable-install metadata
+*.egg-info/

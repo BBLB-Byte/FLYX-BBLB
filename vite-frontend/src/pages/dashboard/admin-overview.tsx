@@ -1,6 +1,6 @@
 import type { InboundProbe } from "@/api/types";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -105,6 +105,183 @@ function expiryDays(ms?: number): number {
   return ms ? Math.ceil((ms - Date.now()) / DAY) : 0;
 }
 
+type ResourceLoadResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+type TranslateFn = ReturnType<typeof useI18n>["t"];
+
+async function loadDashboardServers(): Promise<
+  ResourceLoadResult<ServerRow[]>
+> {
+  const response = await getNodeList();
+
+  if (response.code !== 0) {
+    return { ok: false, error: response.msg?.trim() || "请求失败" };
+  }
+  if (!Array.isArray(response.data)) {
+    return { ok: false, error: "服务器列表返回格式错误" };
+  }
+
+  return { ok: true, data: response.data as ServerRow[] };
+}
+
+async function loadDashboardTunnels(): Promise<
+  ResourceLoadResult<TunnelRow[]>
+> {
+  const response = await getTunnelList();
+
+  if (response.code !== 0) {
+    return { ok: false, error: response.msg?.trim() || "请求失败" };
+  }
+  if (!Array.isArray(response.data)) {
+    return { ok: false, error: "隧道列表返回格式错误" };
+  }
+
+  return { ok: true, data: response.data as TunnelRow[] };
+}
+
+async function loadDashboardForwards(): Promise<
+  ResourceLoadResult<ForwardRow[]>
+> {
+  const response = await getForwardList();
+
+  if (response.code !== 0) {
+    return { ok: false, error: response.msg?.trim() || "请求失败" };
+  }
+  if (!Array.isArray(response.data)) {
+    return { ok: false, error: "转发列表返回格式错误" };
+  }
+
+  return { ok: true, data: response.data as ForwardRow[] };
+}
+
+async function loadDashboardMonthTraffic(): Promise<
+  ResourceLoadResult<Record<string, [number, number]>>
+> {
+  const response = await getNodeMonthTraffic();
+
+  if (response.code !== 0) {
+    return { ok: false, error: response.msg?.trim() || "请求失败" };
+  }
+  if (
+    !response.data ||
+    typeof response.data !== "object" ||
+    Array.isArray(response.data)
+  ) {
+    return { ok: false, error: "周期流量返回格式错误" };
+  }
+
+  return {
+    ok: true,
+    data: response.data as Record<string, [number, number]>,
+  };
+}
+
+function useDashboardResource<T>(
+  initialData: T,
+  loader: () => Promise<ResourceLoadResult<T>>,
+) {
+  const [data, setData] = useState<T>(initialData);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const requestID = useRef(0);
+
+  const reload = useCallback(async () => {
+    const currentRequest = requestID.current + 1;
+
+    requestID.current = currentRequest;
+    setLoading(true);
+
+    try {
+      const result = await loader();
+
+      if (requestID.current !== currentRequest) return;
+
+      if (result.ok) {
+        setData(result.data);
+        setUpdatedAt(Date.now());
+        setError(null);
+      } else {
+        setError(result.error || "请求失败");
+      }
+    } catch (cause) {
+      if (requestID.current !== currentRequest) return;
+
+      setError(cause instanceof Error ? cause.message : "请求失败");
+    } finally {
+      if (requestID.current === currentRequest) {
+        setLoading(false);
+      }
+    }
+  }, [loader]);
+
+  return { data, updatedAt, error, loading, reload };
+}
+
+function formatResourceUpdatedTime(
+  updatedAt: number | null,
+  locale: string,
+): string {
+  if (!updatedAt) return "";
+
+  return new Date(updatedAt).toLocaleTimeString(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function ResourceFailureNotice({
+  error,
+  label,
+  loading,
+  locale,
+  onRetry,
+  t,
+  updatedAt,
+}: {
+  error: string | null;
+  label: string;
+  loading: boolean;
+  locale: string;
+  onRetry: () => Promise<void>;
+  t: TranslateFn;
+  updatedAt: number | null;
+}) {
+  if (!error) return null;
+
+  const updatedTime = formatResourceUpdatedTime(updatedAt, locale);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-200 bg-warning-50/70 px-3 py-2 text-xs text-warning-800 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning">
+      <div className="flex min-w-0 items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <div className="min-w-0">
+          <div className="font-medium">
+            {t("{source}暂时无法获取", { source: label })}
+          </div>
+          <div className="text-[11px] opacity-80">
+            {updatedAt
+              ? t("上次成功更新：{time}", { time: updatedTime })
+              : t("尚未成功加载过数据")}
+            {error ? ` · ${error}` : ""}
+          </div>
+        </div>
+      </div>
+      <button
+        className="shrink-0 rounded-md border border-warning-300/70 px-2.5 py-1 font-medium transition-colors hover:bg-warning-100/70 disabled:cursor-not-allowed disabled:opacity-60 dark:border-warning-500/30 dark:hover:bg-warning-500/15"
+        disabled={loading}
+        type="button"
+        onClick={() => void onRetry()}
+      >
+        {loading ? t("重试中...") : t("重试")}
+      </button>
+    </div>
+  );
+}
+
 function StatCard({
   icon,
   label,
@@ -148,50 +325,72 @@ function StatCard({
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { locale, t } = useI18n();
-  const [servers, setServers] = useState<ServerRow[]>([]);
-  const [tunnels, setTunnels] = useState<TunnelRow[]>([]);
-  const [forwards, setForwards] = useState<ForwardRow[]>([]);
-  const [monthTraffic, setMonthTraffic] = useState<
-    Record<string, [number, number]>
-  >({});
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const {
+    data: servers,
+    updatedAt: serversUpdatedAt,
+    error: serversError,
+    loading: serversLoading,
+    reload: reloadServers,
+  } = useDashboardResource<ServerRow[]>([], loadDashboardServers);
+  const {
+    data: tunnels,
+    updatedAt: tunnelsUpdatedAt,
+    error: tunnelsError,
+    loading: tunnelsLoading,
+    reload: reloadTunnels,
+  } = useDashboardResource<TunnelRow[]>([], loadDashboardTunnels);
+  const {
+    data: forwards,
+    updatedAt: forwardsUpdatedAt,
+    error: forwardsError,
+    loading: forwardsLoading,
+    reload: reloadForwards,
+  } = useDashboardResource<ForwardRow[]>([], loadDashboardForwards);
+  const {
+    data: monthTraffic,
+    updatedAt: monthTrafficUpdatedAt,
+    error: monthTrafficError,
+    loading: monthTrafficLoading,
+    reload: reloadMonthTraffic,
+  } = useDashboardResource<Record<string, [number, number]>>(
+    {},
+    loadDashboardMonthTraffic,
+  );
 
-  const load = useCallback(async (silent = false) => {
-    if (silent) setRefreshing(true);
-    else setLoading(true);
-
-    try {
-      const [nodeRes, tunnelRes, forwardRes, monthRes] = await Promise.all([
-        getNodeList().catch(() => null),
-        getTunnelList().catch(() => null),
-        getForwardList().catch(() => null),
-        getNodeMonthTraffic().catch(() => null),
-      ]);
-
-      if (nodeRes?.code === 0 && Array.isArray(nodeRes.data)) {
-        setServers(nodeRes.data as ServerRow[]);
-      }
-      if (tunnelRes?.code === 0 && Array.isArray(tunnelRes.data)) {
-        setTunnels(tunnelRes.data as TunnelRow[]);
-      }
-      if (forwardRes?.code === 0 && Array.isArray(forwardRes.data)) {
-        setForwards(forwardRes.data as ForwardRow[]);
-      }
-      if (monthRes?.code === 0 && monthRes.data) {
-        setMonthTraffic(monthRes.data);
-      }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      reloadServers(),
+      reloadTunnels(),
+      reloadForwards(),
+      reloadMonthTraffic(),
+    ]);
+  }, [reloadForwards, reloadMonthTraffic, reloadServers, reloadTunnels]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void refreshAll();
+  }, [refreshAll]);
 
-  useVisiblePolling(() => load(true), 15_000, true);
+  useVisiblePolling(refreshAll, 15_000, true);
+
+  const refreshing =
+    serversLoading || tunnelsLoading || forwardsLoading || monthTrafficLoading;
+  const allInitialLoading =
+    serversUpdatedAt === null &&
+    tunnelsUpdatedAt === null &&
+    forwardsUpdatedAt === null &&
+    monthTrafficUpdatedAt === null &&
+    refreshing;
+  const serversUnavailable = serversUpdatedAt === null && !serversLoading;
+  const tunnelsUnavailable = tunnelsUpdatedAt === null && !tunnelsLoading;
+  const forwardsUnavailable = forwardsUpdatedAt === null && !forwardsLoading;
+  const monthTrafficUnavailable =
+    monthTrafficUpdatedAt === null && !monthTrafficLoading;
+  const statusIncomplete = serversUnavailable || forwardsUnavailable;
+  const serversPending = serversLoading && serversUpdatedAt === null;
+  const tunnelsPending = tunnelsLoading && tunnelsUpdatedAt === null;
+  const forwardsPending = forwardsLoading && forwardsUpdatedAt === null;
+  const monthTrafficPending =
+    monthTrafficLoading && monthTrafficUpdatedAt === null;
 
   const stats = useMemo(() => {
     const onlineServers = servers.filter((server) => isOnline(server.status));
@@ -313,7 +512,7 @@ export default function DashboardPage() {
       .slice(0, 8);
   }, [servers, forwards, t]);
 
-  if (loading) {
+  if (allInitialLoading) {
     return <PageLoadingState message={t("正在加载...")} />;
   }
 
@@ -339,41 +538,138 @@ export default function DashboardPage() {
             <RefreshCw className={refreshing ? "animate-spin" : ""} />
           }
           variant="flat"
-          onPress={() => void load(true)}
+          onPress={() => void refreshAll()}
         >
           {t("刷新")}
         </Button>
       </div>
 
+      {(serversError || tunnelsError || forwardsError || monthTrafficError) && (
+        <div className="mb-4 space-y-2">
+          <ResourceFailureNotice
+            error={serversError}
+            label={t("服务器")}
+            loading={serversLoading}
+            locale={locale}
+            t={t}
+            updatedAt={serversUpdatedAt}
+            onRetry={reloadServers}
+          />
+          <ResourceFailureNotice
+            error={tunnelsError}
+            label={t("隧道")}
+            loading={tunnelsLoading}
+            locale={locale}
+            t={t}
+            updatedAt={tunnelsUpdatedAt}
+            onRetry={reloadTunnels}
+          />
+          <ResourceFailureNotice
+            error={forwardsError}
+            label={t("转发规则")}
+            loading={forwardsLoading}
+            locale={locale}
+            t={t}
+            updatedAt={forwardsUpdatedAt}
+            onRetry={reloadForwards}
+          />
+          <ResourceFailureNotice
+            error={monthTrafficError}
+            label={t("服务器本周期总流量")}
+            loading={monthTrafficLoading}
+            locale={locale}
+            t={t}
+            updatedAt={monthTrafficUpdatedAt}
+            onRetry={reloadMonthTraffic}
+          />
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          detail={t("{offline} 台离线", { offline: stats.offlineServers })}
+          detail={
+            serversUnavailable
+              ? t("暂时无法获取")
+              : serversPending
+                ? t("正在加载...")
+                : t("{offline} 台离线", { offline: stats.offlineServers })
+          }
           icon={<Server className="h-4 w-4" />}
           label={t("在线服务器")}
-          tone={stats.offlineServers > 0 ? "warning" : "success"}
-          value={`${stats.onlineServers}/${servers.length}`}
+          tone={
+            serversUnavailable || serversPending || stats.offlineServers > 0
+              ? "warning"
+              : "success"
+          }
+          value={
+            serversUnavailable
+              ? "—"
+              : serversPending
+                ? "…"
+                : `${stats.onlineServers}/${servers.length}`
+          }
           onClick={() => navigate("/node")}
         />
         <StatCard
-          detail={t("用于跨服务器转发")}
+          detail={
+            tunnelsUnavailable
+              ? t("暂时无法获取")
+              : tunnelsPending
+                ? t("正在加载...")
+                : t("用于跨服务器转发")
+          }
           icon={<Link2 className="h-4 w-4" />}
           label={t("可用隧道")}
-          value={`${stats.activeTunnels}/${tunnels.length}`}
+          value={
+            tunnelsUnavailable
+              ? "—"
+              : tunnelsPending
+                ? "…"
+                : `${stats.activeTunnels}/${tunnels.length}`
+          }
           onClick={() => navigate("/tunnel")}
         />
         <StatCard
-          detail={t("{paused} 条暂停", { paused: stats.pausedForwards })}
+          detail={
+            forwardsUnavailable
+              ? t("暂时无法获取")
+              : forwardsPending
+                ? t("正在加载...")
+                : t("{paused} 条暂停", { paused: stats.pausedForwards })
+          }
           icon={<ArrowLeftRight className="h-4 w-4" />}
           label={t("运行中的转发")}
-          tone={stats.pausedForwards > 0 ? "warning" : "success"}
-          value={`${stats.activeForwards}/${forwards.length}`}
+          tone={
+            forwardsUnavailable || forwardsPending || stats.pausedForwards > 0
+              ? "warning"
+              : "success"
+          }
+          value={
+            forwardsUnavailable
+              ? "—"
+              : forwardsPending
+                ? "…"
+                : `${stats.activeForwards}/${forwards.length}`
+          }
           onClick={() => navigate("/forward")}
         />
         <StatCard
-          detail={t("全部规则累计流量")}
+          detail={
+            forwardsUnavailable
+              ? t("暂时无法获取")
+              : forwardsPending
+                ? t("正在加载...")
+                : t("全部规则累计流量")
+          }
           icon={<Activity className="h-4 w-4" />}
           label={t("累计流量")}
-          value={formatTraffic(stats.totalTraffic)}
+          value={
+            forwardsUnavailable
+              ? "—"
+              : forwardsPending
+                ? "…"
+                : formatTraffic(stats.totalTraffic)
+          }
           onClick={() => navigate("/forward")}
         />
       </div>
@@ -408,7 +704,11 @@ export default function DashboardPage() {
                     : t("服务器本月总流量")}
                 </div>
                 <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                  {formatTraffic(stats.serverMonthBytes)}
+                  {monthTrafficUnavailable
+                    ? "—"
+                    : monthTrafficPending
+                      ? "…"
+                      : formatTraffic(stats.serverMonthBytes)}
                 </div>
               </div>
               <div className="rounded-xl bg-default-50 px-3 py-3 dark:bg-default-100/30">
@@ -416,12 +716,18 @@ export default function DashboardPage() {
                   {t("转发累计流量")}
                 </div>
                 <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                  {formatTraffic(stats.totalTraffic)}
+                  {forwardsUnavailable
+                    ? "—"
+                    : forwardsPending
+                      ? "…"
+                      : formatTraffic(stats.totalTraffic)}
                 </div>
-                <div className="truncate text-[11px] tabular-nums text-default-400">
-                  ↑ {formatTraffic(stats.totalUp)} · ↓{" "}
-                  {formatTraffic(stats.totalDown)}
-                </div>
+                {!forwardsUnavailable && !forwardsPending && (
+                  <div className="truncate text-[11px] tabular-nums text-default-400">
+                    ↑ {formatTraffic(stats.totalUp)} · ↓{" "}
+                    {formatTraffic(stats.totalDown)}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -431,7 +737,11 @@ export default function DashboardPage() {
               </div>
               {stats.topForwards.length === 0 ? (
                 <p className="rounded-xl bg-default-50 px-3 py-6 text-center text-xs text-default-400 dark:bg-default-100/30">
-                  {t("还没有流量数据")}
+                  {forwardsUnavailable
+                    ? t("暂时无法获取")
+                    : forwardsPending
+                      ? t("正在加载...")
+                      : t("还没有流量数据")}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -491,7 +801,11 @@ export default function DashboardPage() {
                 {t("服务器")}
               </h2>
               <span className="text-xs tabular-nums text-default-400">
-                {stats.onlineServers}/{servers.length}
+                {serversUnavailable
+                  ? "—"
+                  : serversPending
+                    ? "…"
+                    : `${stats.onlineServers}/${servers.length}`}
               </span>
             </div>
             <button
@@ -505,7 +819,11 @@ export default function DashboardPage() {
           </div>
           {servers.length === 0 ? (
             <p className="py-8 text-center text-sm text-default-400">
-              {t("还没有服务器，先添加一台并安装 Agent")}
+              {serversUnavailable
+                ? t("暂时无法获取")
+                : serversPending
+                  ? t("正在加载...")
+                  : t("还没有服务器，先添加一台并安装 Agent")}
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -582,14 +900,22 @@ export default function DashboardPage() {
               {t("需要处理")}
             </h2>
             <span className="text-xs tabular-nums text-default-400">
-              {issues.length}
+              {statusIncomplete ? "—" : issues.length}
             </span>
           </div>
-          {issues.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-xl bg-success-50 px-3 py-3 text-sm text-success-700 dark:bg-success-100/10 dark:text-success">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {t("服务器和转发规则状态正常")}
+          {statusIncomplete && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl bg-warning-50/70 px-3 py-2.5 text-xs text-warning-700 dark:bg-warning-100/10 dark:text-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {t("部分状态数据暂时无法获取")}
             </div>
+          )}
+          {issues.length === 0 ? (
+            statusIncomplete ? null : (
+              <div className="flex items-center gap-2 rounded-xl bg-success-50 px-3 py-3 text-sm text-success-700 dark:bg-success-100/10 dark:text-success">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {t("服务器和转发规则状态正常")}
+              </div>
+            )
           ) : (
             <div className="space-y-2">
               {issues.map((issue) => (
@@ -684,7 +1010,11 @@ export default function DashboardPage() {
         </div>
         {forwards.length === 0 ? (
           <p className="py-8 text-center text-sm text-default-400">
-            {t("还没有转发规则")}
+            {forwardsUnavailable
+              ? t("暂时无法获取")
+              : forwardsPending
+                ? t("正在加载...")
+                : t("还没有转发规则")}
           </p>
         ) : (
           <div className="divide-y divide-divider/70">

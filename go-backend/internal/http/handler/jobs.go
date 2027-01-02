@@ -24,11 +24,12 @@ func (h *Handler) StartBackgroundJobs() {
 	h.jobsCancel = cancel
 	h.jobsCtx = ctx
 	h.jobsStarted = true
-	h.jobsWG.Add(13)
+	h.jobsWG.Add(14)
 	h.jobsMu.Unlock()
 
 	go h.runTrafficGuards(ctx)
 	go h.runNodeRenewalCycleLoop(ctx)
+	go h.runForwardCleanupLoop(ctx)
 	go h.runMetricsIngestion(ctx)
 	go h.runHealthChecks(ctx)
 	go h.runTunnelQualityProber(ctx)

@@ -10,42 +10,53 @@ import (
 	"time"
 )
 
+type forwardServiceSyncResult struct {
+	ServiceNamesByNode map[int64][]string
+}
+
 func (h *Handler) syncForwardServices(forward *forwardRecord, method string, allowFallbackAdd bool) error {
 	_, err := h.syncForwardServicesWithWarnings(forward, method, allowFallbackAdd)
 	return err
 }
 
 func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method string, allowFallbackAdd bool) ([]string, error) {
+	_, warnings, err := h.syncForwardServicesDetailed(forward, method, allowFallbackAdd)
+	return warnings, err
+}
+
+func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method string, allowFallbackAdd bool) (forwardServiceSyncResult, []string, error) {
+	result := forwardServiceSyncResult{ServiceNamesByNode: make(map[int64][]string)}
 	if h == nil || forward == nil {
-		return nil, errors.New("invalid forward sync context")
+		return result, nil, errors.New("invalid forward sync context")
 	}
 
 	tunnel, err := h.getTunnelRecord(forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return result, nil, err
 	}
 	nftMode, entryNodeIDs, err := h.tunnelUsesNftables(forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return result, nil, err
 	}
 	if nftMode {
 		if err := h.validateNftablesForwardRequest(tunnel, forward.RemoteAddr, entryNodeIDs); err != nil {
-			return nil, err
+			return result, nil, err
 		}
 		if len(entryNodeIDs) == 0 {
-			return nil, errors.New("nftables 转发缺少入口服务器")
+			return result, nil, errors.New("nftables 转发缺少入口服务器")
 		}
-		return nil, h.syncNftablesNode(entryNodeIDs[0])
+		return result, nil, h.syncNftablesNode(entryNodeIDs[0])
 	}
 	if tunnelIsRealm(tunnel) {
-		return h.syncRealmForward(forward, nil)
+		warnings, err := h.syncRealmForward(forward, nil)
+		return result, warnings, err
 	}
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
-		return nil, err
+		return result, nil, err
 	}
 	if len(ports) == 0 {
-		return nil, errors.New("转发入口端口不存在")
+		return result, nil, errors.New("转发入口端口不存在")
 	}
 	warnings := make([]string, 0)
 
@@ -53,21 +64,21 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	// it is still resolved to find and replace them.
 	userTunnelID, _, _, err := h.resolveUserTunnelAndLimiter(forward.UserID, forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return result, nil, err
 	}
 	serviceBase := buildForwardServiceBaseWithResolvedUserTunnel(forward.ID, forward.UserID, userTunnelID)
 
 	for _, fp := range ports {
 		node, err := h.getNodeRecord(fp.NodeID)
 		if err != nil {
-			return nil, err
+			return result, nil, err
 		}
 		services := buildForwardServiceConfigs(serviceBase, forward, tunnel, node, fp.Port, strings.TrimSpace(fp.InIP))
 		_, err = h.sendNodeCommand(node.ID, method, services, true, false)
 		if err != nil && allowFallbackAdd && method == "UpdateService" {
 			if isNotFoundError(err) {
 				if delErr := h.deleteForwardServicesOnNode(forward, node.ID); delErr != nil && !isNotFoundError(delErr) {
-					return warnings, fmt.Errorf("服务器 %s 清理旧服务失败: %w", node.Name, delErr)
+					return result, warnings, fmt.Errorf("服务器 %s 清理旧服务失败: %w", node.Name, delErr)
 				}
 			}
 			_, err = h.sendNodeCommand(node.ID, "AddService", services, true, false)
@@ -89,7 +100,12 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 			continue
 		}
 		if err != nil {
-			return warnings, fmt.Errorf("服务器 %s 下发失败: %w", node.Name, err)
+			return result, warnings, fmt.Errorf("服务器 %s 下发失败: %w", node.Name, err)
+		}
+		if strings.EqualFold(strings.TrimSpace(method), "UpdateService") || strings.EqualFold(strings.TrimSpace(method), "AddService") {
+			if names := forwardServiceConfigNames(services); len(names) > 0 {
+				result.ServiceNamesByNode[node.ID] = names
+			}
 		}
 	}
 
@@ -97,10 +113,10 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	// always restarts services.
 	if forward.Status != 1 {
 		if err := h.controlForwardServices(forward, "PauseService", false); err != nil {
-			return warnings, err
+			return result, warnings, err
 		}
 	}
-	return warnings, nil
+	return result, warnings, nil
 }
 
 func (h *Handler) fallbackForwardPortToDefaultBind(forward *forwardRecord, tunnel *tunnelRecord, node *nodeRecord, fp forwardPortRecord, serviceBase string) (string, error) {
@@ -203,13 +219,47 @@ func (h *Handler) forwardServiceBaseCandidates(forward *forwardRecord) ([]string
 }
 
 func (h *Handler) deleteForwardServiceBasesOnNode(nodeID int64, bases []string) error {
-	names := buildForwardServiceDeleteNames(bases)
-	if len(names) == 0 {
+	return h.deleteForwardServiceNamesOnNode(nodeID, buildForwardServiceDeleteNames(bases))
+}
+
+func (h *Handler) deleteForwardServiceNamesOnNode(nodeID int64, names []string) error {
+	cleanNames := make([]string, 0, len(names))
+	seen := make(map[string]struct{}, len(names))
+	for _, raw := range names {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		cleanNames = append(cleanNames, name)
+	}
+	if len(cleanNames) == 0 {
 		return nil
 	}
-	payload := map[string]interface{}{"services": names}
+	payload := map[string]interface{}{"services": cleanNames}
 	_, err := h.sendNodeCommand(nodeID, "DeleteService", payload, false, true)
 	return err
+}
+
+func forwardServiceConfigNames(services []map[string]interface{}) []string {
+	names := make([]string, 0, len(services))
+	seen := make(map[string]struct{}, len(services))
+	for _, service := range services {
+		name, _ := service["name"].(string)
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	return names
 }
 
 func buildForwardServiceDeleteNames(bases []string) []string {

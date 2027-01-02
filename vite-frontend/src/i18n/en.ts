@@ -1190,4 +1190,12 @@ export const EN_DICT: Record<string, string> = {
   远程: "Remote",
   "本期已用 {used} / 每月额度 {total}":
     "Used this cycle {used} / Monthly quota {total}",
+  // ─── Dashboard Data Freshness ───────────────────────────────────────
+  "{source}暂时无法获取": "{source} is temporarily unavailable",
+  暂时无法获取: "Temporarily unavailable",
+  "上次成功更新：{time}": "Last successful update: {time}",
+  尚未成功加载过数据: "No successful data load yet",
+  重试: "Retry",
+  "重试中...": "Retrying...",
+  部分状态数据暂时无法获取: "Some status data is temporarily unavailable",
 };

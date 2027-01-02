@@ -1,4 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { ForwardImportResult } from "@/pages/forward/import-result";
+
+import { AlertTriangle } from "lucide-react";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Textarea } from "@/shadcn-bridge/heroui/input";
@@ -199,26 +202,12 @@ export interface ImportModalProps {
   importFormat: ImportFormat;
   importLoading: boolean;
   importModalOpen: boolean;
-  importResults: {
-    line: string;
-    success: boolean;
-    message: string;
-    forwardName?: string;
-  }[];
+  importResults: ForwardImportResult[];
   selectedTunnelForImport: number | null;
   setImportData: Dispatch<SetStateAction<string>>;
   setImportFormat: Dispatch<SetStateAction<ImportFormat>>;
   setImportModalOpen: Dispatch<SetStateAction<boolean>>;
-  setImportResults: Dispatch<
-    SetStateAction<
-      {
-        line: string;
-        success: boolean;
-        message: string;
-        forwardName?: string;
-      }[]
-    >
-  >;
+  setImportResults: Dispatch<SetStateAction<ForwardImportResult[]>>;
   setSelectedTunnelForImport: Dispatch<SetStateAction<number | null>>;
   tunnels: Tunnel[];
 }
@@ -239,6 +228,16 @@ export function ImportModal({
   setSelectedTunnelForImport,
   tunnels,
 }: ImportModalProps) {
+  const successCount = importResults.filter(
+    (result) => result.outcome === "success",
+  ).length;
+  const warningCount = importResults.filter(
+    (result) => result.outcome === "warning",
+  ).length;
+  const failedCount = importResults.filter(
+    (result) => result.outcome === "failed",
+  ).length;
+
   return (
     <Modal
       classNames={{
@@ -348,80 +347,123 @@ export function ImportModal({
             {/* 导入结果 */}
             {importResults.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold">导入结果</h3>
                   <span className="text-xs text-default-500">
-                    成功：{importResults.filter((r) => r.success).length} /
-                    总计：{importResults.length}
+                    成功：{successCount} · 有警告：{warningCount} · 失败：
+                    {failedCount} / 总计：{importResults.length}
                   </span>
                 </div>
 
                 <div
-                  className="max-h-40 divide-y divide-divider overflow-y-auto scrollbar-hide border-y border-divider"
+                  className="max-h-56 divide-y divide-divider overflow-y-auto scrollbar-hide border-y border-divider"
                   style={{
                     scrollbarWidth: "thin",
                     scrollbarColor: "rgb(156 163 175) transparent",
                   }}
                 >
-                  {importResults.map((result, index) => (
-                    <div key={index} className="py-2">
-                      <div className="flex items-center gap-2">
-                        {result.success ? (
-                          <svg
-                            aria-hidden="true"
-                            className="w-3 h-3 text-success-600 flex-shrink-0"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            <path
-                              clipRule="evenodd"
-                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                              fillRule="evenodd"
-                            />
-                          </svg>
-                        ) : (
-                          <svg
-                            aria-hidden="true"
-                            className="w-3 h-3 text-danger-600 flex-shrink-0"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            <path
-                              clipRule="evenodd"
-                              d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                              fillRule="evenodd"
-                            />
-                          </svg>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span
-                              className={`text-xs font-medium ${
-                                result.success
-                                  ? "text-success-700 dark:text-success-300"
-                                  : "text-danger-700 dark:text-danger-300"
-                              }`}
+                  {importResults.map((result) => {
+                    const isWarning = result.outcome === "warning";
+                    const isFailed = result.outcome === "failed";
+                    const statusLabel =
+                      result.outcome === "success"
+                        ? "成功"
+                        : isWarning
+                          ? "已保存（有警告）"
+                          : "失败";
+                    const statusClass =
+                      result.outcome === "success"
+                        ? "text-success-700 dark:text-success-300"
+                        : isWarning
+                          ? "text-warning-700 dark:text-warning"
+                          : "text-danger-700 dark:text-danger-300";
+                    const messageClass =
+                      result.outcome === "success"
+                        ? "text-success-600 dark:text-success-400"
+                        : isWarning
+                          ? "text-warning-700 dark:text-warning"
+                          : "text-danger-600 dark:text-danger-400";
+
+                    return (
+                      <div
+                        key={`${result.lineNumber}-${result.line}`}
+                        className="py-2"
+                      >
+                        <div className="flex items-start gap-2">
+                          {isFailed ? (
+                            <svg
+                              aria-hidden="true"
+                              className="mt-0.5 h-3 w-3 flex-shrink-0 text-danger-600"
+                              fill="currentColor"
+                              viewBox="0 0 20 20"
                             >
-                              {result.success ? "成功" : "失败"}
-                            </span>
-                            <span className="text-xs text-default-500">|</span>
-                            <code className="text-xs font-mono text-default-600 truncate">
+                              <path
+                                clipRule="evenodd"
+                                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                                fillRule="evenodd"
+                              />
+                            </svg>
+                          ) : isWarning ? (
+                            <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0 text-warning-600" />
+                          ) : (
+                            <svg
+                              aria-hidden="true"
+                              className="mt-0.5 h-3 w-3 flex-shrink-0 text-success-600"
+                              fill="currentColor"
+                              viewBox="0 0 20 20"
+                            >
+                              <path
+                                clipRule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                fillRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-0.5 flex flex-wrap items-center gap-2">
+                              <span
+                                className={`text-xs font-medium ${statusClass}`}
+                              >
+                                {statusLabel}
+                              </span>
+                              <span className="text-xs text-default-500">
+                                第 {result.lineNumber} 行
+                              </span>
+                              {result.forwardName && (
+                                <>
+                                  <span className="text-xs text-default-500">
+                                    |
+                                  </span>
+                                  <span className="max-w-[180px] truncate text-xs font-medium text-default-700 dark:text-default-300">
+                                    规则：{result.forwardName}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <code className="block truncate text-xs font-mono text-default-600">
                               {result.line}
                             </code>
-                          </div>
-                          <div
-                            className={`text-xs ${
-                              result.success
-                                ? "text-success-600 dark:text-success-400"
-                                : "text-danger-600 dark:text-danger-400"
-                            }`}
-                          >
-                            {result.message}
+                            <div className={`mt-0.5 text-xs ${messageClass}`}>
+                              {result.message}
+                            </div>
+                            {result.warnings.length > 0 && (
+                              <ul className="mt-1 space-y-0.5 text-xs text-warning-700 dark:text-warning">
+                                {result.warnings.map(
+                                  (warning, warningIndex) => (
+                                    <li
+                                      key={`${result.lineNumber}-warning-${warningIndex}`}
+                                    >
+                                      ⚠ {warning}
+                                    </li>
+                                  ),
+                                )}
+                              </ul>
+                            )}
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
