@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.10
+## Version 2.0.0
+
+Version 2.0.0 is the milestone release that collects everything since the 1.1.0 pure-forwarding slim-down: per-entry deploy status, background job status, compact dashboard overview endpoints (forwards / servers / tunnels), the large-file splits and the consistency regression tests. This release finishes the frontend split (forward batch actions hook, server monitor modal components) and adds a multi-entry offline / reconnect consistency test.
 
 Version 1.1.10 adds a compact `dashboard/overview` endpoint so the home page no longer pulls the full server and tunnel lists every 15 seconds (300 servers + 300 tunnels benchmark: about 437 KB -> 35 KB and 15 ms -> 2 ms). The settings page upgrade logic moves into a dedicated hook with no behaviour change.
 
