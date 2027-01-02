@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -26,48 +27,54 @@ type nftCounterStateKey struct {
 	direction string
 }
 
-func (h *Handler) runNftablesTrafficCollectJob(now time.Time) {
+// runNftablesTrafficCollectJob collects the counters of every nftables node.
+// It returns the failures so the background job status can report them.
+func (h *Handler) runNftablesTrafficCollectJob(now time.Time) error {
 	if h == nil || h.repo == nil {
-		return
+		return nil
 	}
 	nodes, err := h.repo.ListNftablesNodesForCollection()
 	if err != nil {
 		log.Printf("nftables traffic collection failed op=list_nodes err=%v", err)
-		return
+		return err
 	}
+	var errs []error
 	for i := range nodes {
 		node := &nodes[i]
-		h.collectNftablesNodeTraffic(node.NodeID, &node.Config, now)
+		if err := h.collectNftablesNodeTraffic(node.NodeID, &node.Config, now); err != nil {
+			errs = append(errs, err)
+		}
 	}
+	return errors.Join(errs...)
 }
 
-func (h *Handler) collectNftablesNodeTraffic(nodeID int64, cfgModel *model.NodeSSHConfig, now time.Time) {
+func (h *Handler) collectNftablesNodeTraffic(nodeID int64, cfgModel *model.NodeSSHConfig, now time.Time) error {
 	if h == nil || h.repo == nil {
-		return
+		return nil
 	}
 	if h.nftablesManager == nil {
 		log.Printf("nftables traffic collection failed op=collect node_id=%d err=%v", nodeID, "nftables manager not initialized")
-		return
+		return errors.New("nftables manager not initialized")
 	}
 	sshCfg, err := sshConfigFromModel(cfgModel)
 	if err != nil {
 		log.Printf("nftables traffic collection failed op=ssh_config node_id=%d err=%v", nodeID, err)
-		return
+		return err
 	}
 	sequence, err := h.repo.NextCounterSnapshot(nodeID, "nftables")
 	if err != nil {
 		log.Printf("counter sequence failed: %v", err)
-		return
+		return err
 	}
 	samples, err := h.nftablesManager.CollectCounters(context.Background(), sshCfg)
 	if err != nil {
 		log.Printf("nftables traffic collection failed op=collect node_id=%d err=%v", nodeID, err)
-		return
+		return err
 	}
 	bindings, err := h.repo.ListNftRuleBindingsByNode(nodeID)
 	if err != nil {
 		log.Printf("nftables traffic collection failed op=list_bindings node_id=%d err=%v", nodeID, err)
-		return
+		return err
 	}
 	hashes := make(map[int64]string, len(bindings))
 	for _, binding := range bindings {
@@ -97,6 +104,7 @@ func (h *Handler) collectNftablesNodeTraffic(nodeID int64, cfgModel *model.NodeS
 	}
 
 	h.accountForwardCounterSamplesOrdered(nodeID, filterNftCounterSamplesWithBinding(samples, hashes), hashes, now, "nftables", sequence, epoch)
+	return nil
 }
 
 // accountForwardCounterSamples turns per-forward byte counters (nftables

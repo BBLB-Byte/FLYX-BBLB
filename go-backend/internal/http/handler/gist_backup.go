@@ -387,7 +387,10 @@ func (h *Handler) runGistBackupLoop(ctx context.Context) {
 		if !gistDue(h.gistConfig(), time.Now()) {
 			continue
 		}
-		if _, err := h.gistUpload(ctx, false); err != nil {
+		if err := h.runRecordedJob(jobGistBackup, func() error {
+			_, err := h.gistUpload(ctx, false)
+			return err
+		}); err != nil {
 			log.Printf("gist backup failed: %v", err)
 			h.notify(notifyEventBackup, "Gist 备份失败", err.Error())
 		}

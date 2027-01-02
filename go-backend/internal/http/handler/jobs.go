@@ -113,11 +113,14 @@ func (h *Handler) runTunnelQualityProber(ctx context.Context) {
 func (h *Handler) runNftablesTrafficCollectLoop(ctx context.Context) {
 	defer h.jobsWG.Done()
 	h.runNftablesStartupReconcile(ctx)
+	collect := func() error {
+		return h.runNftablesTrafficCollectJob(time.Now())
+	}
 	select {
 	case <-ctx.Done():
 		return
 	default:
-		h.runNftablesTrafficCollectJob(time.Now())
+		_ = h.runRecordedJob(jobNftablesTraffic, collect)
 	}
 
 	interval := nftablesTrafficCollectInterval
@@ -132,7 +135,7 @@ func (h *Handler) runNftablesTrafficCollectLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			h.runNftablesTrafficCollectJob(time.Now())
+			_ = h.runRecordedJob(jobNftablesTraffic, collect)
 		}
 	}
 }

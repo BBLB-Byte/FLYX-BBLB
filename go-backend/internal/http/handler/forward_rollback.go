@@ -134,20 +134,32 @@ func (h *Handler) queueForwardCleanupTask(forwardID, nodeID int64, mode string, 
 	return nil
 }
 
-func (h *Handler) retryPendingForwardCleanups() {
+// retryPendingForwardCleanups runs the due cleanup tasks. It reports the
+// first failure so the background job status can show consecutive failures.
+func (h *Handler) retryPendingForwardCleanups() error {
 	if h == nil || h.repo == nil {
-		return
+		return nil
 	}
 	tasks, err := h.repo.ListDueForwardCleanupTasks(time.Now().UnixMilli(), forwardCleanupBatchSize)
 	if err != nil {
 		log.Printf("forward cleanup task lookup failed: %v", err)
-		return
+		return err
 	}
+	failed := 0
+	var firstErr error
 	for _, task := range tasks {
 		if err := h.runForwardCleanupTask(task); err != nil {
 			log.Printf("forward cleanup retry failed task=%s node=%d mode=%s: %v", task.TaskKey, task.NodeID, task.Mode, err)
+			failed++
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
+	if failed > 0 {
+		return fmt.Errorf("%d 个待清理任务失败：%w", failed, firstErr)
+	}
+	return nil
 }
 
 func (h *Handler) retryPendingForwardCleanupForNode(nodeID int64) {
@@ -293,7 +305,7 @@ func splitCleanupServiceNames(raw string) []string {
 
 func (h *Handler) runForwardCleanupLoop(ctx context.Context) {
 	defer h.jobsWG.Done()
-	h.retryPendingForwardCleanups()
+	_ = h.runRecordedJob(jobForwardCleanup, h.retryPendingForwardCleanups)
 
 	ticker := time.NewTicker(forwardCleanupRetryInterval)
 	defer ticker.Stop()
@@ -302,7 +314,7 @@ func (h *Handler) runForwardCleanupLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			h.retryPendingForwardCleanups()
+			_ = h.runRecordedJob(jobForwardCleanup, h.retryPendingForwardCleanups)
 		}
 	}
 }

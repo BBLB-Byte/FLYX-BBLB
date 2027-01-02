@@ -19,7 +19,9 @@ func (h *Handler) runTrafficGuards(ctx context.Context) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
-		if err := h.checkTrafficGuards(ctx); err != nil {
+		if err := h.runRecordedJob(jobTrafficGuard, func() error {
+			return h.checkTrafficGuards(ctx)
+		}); err != nil {
 			log.Printf("traffic guard: %v", err)
 		}
 		select {

@@ -92,7 +92,9 @@ func (h *Handler) runNodeReconnectProbes(ctx context.Context, queue *nodeReconne
 		if len(nodes) == 0 {
 			continue
 		}
-		if err := h.probeReconnectedNodes(ctx, nodes); err != nil && ctx.Err() == nil {
+		if err := h.runRecordedJob(jobNodeReconnectProbe, func() error {
+			return h.probeReconnectedNodes(ctx, nodes)
+		}); err != nil && ctx.Err() == nil {
 			log.Printf("node reconnect probe failed nodes=%v err=%v", nodes, err)
 		}
 	}

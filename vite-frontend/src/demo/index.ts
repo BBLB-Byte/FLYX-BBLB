@@ -329,6 +329,41 @@ async function answer(config: InternalAxiosRequestConfig) {
       delta,
     );
   }
+  if (bare === "system/job-status/list") {
+    const now = Date.now();
+    const job = (
+      name: string,
+      durationMs: number,
+      failures = 0,
+      lastError = "",
+    ) => ({
+      name,
+      lastRunTime: now - 4000,
+      lastSuccessTime: failures > 0 ? now - 65000 : now - 4000,
+      lastDurationMs: durationMs,
+      consecutiveFailures: failures,
+      lastError,
+      updatedTime: now - 4000,
+    });
+
+    return {
+      code: 0,
+      msg: "操作成功",
+      data: {
+        total: 6,
+        items: [
+          job("forward_cleanup", 18),
+          job("traffic_guard", 7),
+          job("reach_probe", 142),
+          job("node_reconnect_probe", 9),
+          job("gist_backup", 0),
+          job("nftables_traffic", 35),
+        ],
+      },
+      ts: now,
+    };
+  }
+
   if (bare === "forward/list" && entries?.length) {
     const hit = entries.find((e) => e.key === key) ?? entries[0];
     const cloned = shiftTimes(

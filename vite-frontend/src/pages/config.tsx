@@ -61,6 +61,7 @@ import {
   Field,
 } from "@/pages/config/section";
 import { GistBackup } from "@/pages/config/gist-backup";
+import { JobStatusCard } from "@/pages/config/job-status-card";
 import { isAdmin } from "@/utils/auth";
 import { getCachedConfigs, configCache, updateSiteConfig } from "@/config/site";
 import {
@@ -1704,6 +1705,10 @@ export default function ConfigPage() {
                 {tr("立即升级")}
               </Button>
             </div>
+          </ConfigCard>
+
+          <ConfigCard title={tr("后台任务")}>
+            <JobStatusCard />
           </ConfigCard>
         </ConfigCardGrid>
       </ConfigSection>

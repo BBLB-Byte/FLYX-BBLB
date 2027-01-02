@@ -27,6 +27,22 @@ export const updateConfig = (name: string, value: string) =>
 export const getStorageSummary = () =>
   Network.get<StorageSummaryApiData>("/system/storage");
 
+/** One periodic background job's latest outcome (see job_status.go). */
+export interface JobStatusApiItem {
+  name: string;
+  lastRunTime: number;
+  lastSuccessTime: number;
+  lastDurationMs: number;
+  consecutiveFailures: number;
+  lastError: string;
+  updatedTime: number;
+}
+
+export const getJobStatuses = () =>
+  Network.post<{ items: JobStatusApiItem[]; total: number }>(
+    "/system/job-status/list",
+  );
+
 export const getSystemUpgradeVersion = () =>
   Network.post<SystemUpgradeVersionApiData>("/system/version");
 
