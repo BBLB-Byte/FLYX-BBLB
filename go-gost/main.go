@@ -5,12 +5,11 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	_ "net/http/pprof"
 	"os"
 	"os/exec"
 	"runtime"
-	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/go-gost/core/logger"
 	xlogger "github.com/go-gost/x/logger"
@@ -43,44 +42,72 @@ var (
 func init() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile | log.Lmicroseconds)
 
-	args := strings.Join(os.Args[1:], "  ")
+	hasSplit := false
+	for _, a := range os.Args[1:] {
+		if a == "--" {
+			hasSplit = true
+			break
+		}
+	}
 
-	if strings.Contains(args, " -- ") {
+	if hasSplit {
 		var (
 			wg  sync.WaitGroup
-			ret int
+			ret atomic.Int32
 		)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		for wid, wargs := range strings.Split(" "+args+" ", " -- ") {
+		var groups [][]string
+		var cur []string
+		for _, a := range os.Args[1:] {
+			if a == "--" {
+				groups = append(groups, cur)
+				cur = nil
+				continue
+			}
+			cur = append(cur, a)
+		}
+		groups = append(groups, cur)
+
+		for wid, wargs := range groups {
 			wg.Add(1)
-			go func(wid int, wargs string) {
+			go func(wid int, wargs []string) {
 				defer wg.Done()
 				defer cancel()
-				worker(wid, strings.Split(wargs, "  "), &ctx, &ret)
-			}(wid, strings.TrimSpace(wargs))
+				worker(wid, wargs, ctx, &ret)
+			}(wid, wargs)
 		}
 
 		wg.Wait()
 
-		os.Exit(ret)
+		os.Exit(int(ret.Load()))
 	}
 }
 
-func worker(id int, args []string, ctx *context.Context, ret *int) {
-	cmd := exec.CommandContext(*ctx, os.Args[0], args...)
+func worker(id int, args []string, ctx context.Context, ret *atomic.Int32) {
+	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Env = append(os.Environ(), fmt.Sprintf("_GOST_ID=%d", id))
 
 	if err := cmd.Run(); err != nil {
-		log.Fatal(err)
+		if ctx.Err() == nil {
+			log.Printf("worker %d exited with error: %v", id, err)
+		}
+		if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() != 0 {
+			ret.CompareAndSwap(0, int32(cmd.ProcessState.ExitCode()))
+		} else if ctx.Err() == nil {
+			ret.CompareAndSwap(0, 1)
+		}
+		return
 	}
-	if cmd.ProcessState.Exited() {
-		*ret = cmd.ProcessState.ExitCode()
+	if cmd.ProcessState != nil && cmd.ProcessState.Exited() {
+		if code := cmd.ProcessState.ExitCode(); code != 0 {
+			ret.CompareAndSwap(0, int32(code))
+		}
 	}
 }
 

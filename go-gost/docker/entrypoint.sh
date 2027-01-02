@@ -17,7 +17,8 @@ if [ ! -x "$BIN" ] || [ "$(cat "$MARK" 2>/dev/null)" != "$IMAGE_VERSION" ]; then
   cp /usr/local/bin/flyx-bblb-agent "$BIN.new"
   chmod 755 "$BIN.new"
   mv "$BIN.new" "$BIN"
-  echo "$IMAGE_VERSION" > "$MARK"
+  echo "$IMAGE_VERSION" > "$MARK.new"
+  mv "$MARK.new" "$MARK"
 fi
 
 [ -f gost.json ] || echo '{}' > gost.json

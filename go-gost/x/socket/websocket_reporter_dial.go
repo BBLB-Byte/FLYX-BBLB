@@ -26,11 +26,15 @@ func buildWebSocketCandidates(addr string, secret string, version string, http i
 		query += "&trafficPaused=1"
 	}
 
-	schemes := []string{"wss", "ws"}
-	if mappedScheme := mapToWebSocketScheme(explicitScheme); mappedScheme != "" {
-		if mappedScheme == "ws" {
-			schemes = []string{"ws", "wss"}
+	if mappedScheme := mapToWebSocketScheme(explicitScheme); mappedScheme == "wss" {
+		return []string{
+			"wss://" + normalizedAddr + query,
 		}
+	}
+
+	schemes := []string{"wss", "ws"}
+	if mappedScheme := mapToWebSocketScheme(explicitScheme); mappedScheme == "ws" {
+		schemes = []string{"ws", "wss"}
 	} else if preferredScheme == "ws" {
 		schemes = []string{"ws", "wss"}
 	}
@@ -140,6 +144,7 @@ func formatWebSocketDialError(err error, resp *http.Response) string {
 	if resp.Body == nil {
 		return msg
 	}
+	defer resp.Body.Close()
 
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 256))
 	if readErr != nil {

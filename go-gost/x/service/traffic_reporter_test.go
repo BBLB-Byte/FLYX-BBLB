@@ -41,17 +41,11 @@ func TestBuildReportURLCandidatesSecureFirst(t *testing.T) {
 func TestBuildReportURLCandidatesNormalizeSchemeAddr(t *testing.T) {
 	upload, config := buildReportURLCandidates("https://panel.example.com:8443/path", "abc")
 
-	if upload[0] != "https://panel.example.com:8443/flow/upload?secret=abc" {
-		t.Fatalf("unexpected upload[0]: %s", upload[0])
+	if len(upload) != 1 || upload[0] != "https://panel.example.com:8443/flow/upload?secret=abc" {
+		t.Fatalf("unexpected upload candidates for explicit https://: %v", upload)
 	}
-	if upload[1] != "http://panel.example.com:8443/flow/upload?secret=abc" {
-		t.Fatalf("unexpected upload[1]: %s", upload[1])
-	}
-	if config[0] != "https://panel.example.com:8443/flow/config?secret=abc" {
-		t.Fatalf("unexpected config[0]: %s", config[0])
-	}
-	if config[1] != "http://panel.example.com:8443/flow/config?secret=abc" {
-		t.Fatalf("unexpected config[1]: %s", config[1])
+	if len(config) != 1 || config[0] != "https://panel.example.com:8443/flow/config?secret=abc" {
+		t.Fatalf("unexpected config candidates for explicit https://: %v", config)
 	}
 }
 

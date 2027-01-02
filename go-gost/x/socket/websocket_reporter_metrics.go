@@ -17,9 +17,12 @@ import (
 	psnet "github.com/shirou/gopsutil/v3/net"
 )
 
-var lastNetBytesReceived uint64
-var lastNetBytesTransmitted uint64
-var lastNetTime int64
+var (
+	lastNetMu               sync.Mutex
+	lastNetBytesReceived    uint64
+	lastNetBytesTransmitted uint64
+	lastNetTime             int64
+)
 
 var connInfoCached ConnectionInfo
 var connInfoCachedAt int64
@@ -37,6 +40,7 @@ func (w *WebSocketReporter) collectSystemInfo() SystemInfo {
 
 	now := time.Now().UnixMilli()
 	var netInSpeed, netOutSpeed int64
+	lastNetMu.Lock()
 	if lastNetTime > 0 {
 		deltaMs := now - lastNetTime
 		if deltaMs > 0 {
@@ -47,6 +51,7 @@ func (w *WebSocketReporter) collectSystemInfo() SystemInfo {
 	lastNetBytesReceived = networkStats.BytesReceived
 	lastNetBytesTransmitted = networkStats.BytesTransmitted
 	lastNetTime = now
+	lastNetMu.Unlock()
 
 	return SystemInfo{
 		Uptime:           getUptime(),

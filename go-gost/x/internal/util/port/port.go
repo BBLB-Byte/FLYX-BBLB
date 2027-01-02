@@ -28,8 +28,8 @@ func ForceClosePortConnections(addr string) (err error) {
 	}
 
 	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		fmt.Printf("⚠️ 端口非法: %v\n", err)
+	if err != nil || port < 1 || port > 65535 {
+		fmt.Printf("⚠️ 端口非法: %v\n", portStr)
 		return nil
 	}
 
@@ -51,6 +51,7 @@ func ForceClosePortConnections(addr string) (err error) {
 				fmt.Printf("⚠️ 终止 tcpkill 失败: %v\n", err)
 			}
 		}
+		_ = cmd.Wait()
 	}()
 
 	fmt.Printf("✅ 正在断开端口 %d 上的所有连接...\n", port)

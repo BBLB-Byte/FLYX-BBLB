@@ -12,8 +12,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/go-gost/x/identity"
+)
+
+const (
+	maxAgentUpgradeBytes  = 256 << 20
+	maxAgentChecksumBytes = 64 << 10
 )
 
 // sendUpgradeProgress 通过 WS 发送升级进度消息
@@ -28,6 +34,51 @@ func (w *WebSocketReporter) sendUpgradeProgress(stage string, percent int, messa
 		},
 	}
 	w.sendResponse(response)
+}
+
+func isValidSHA256Hex(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+func copyFileAtomic(src, dst string, mode os.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	dir := filepath.Dir(dst)
+	tmp, err := os.CreateTemp(dir, ".flyx-agent-tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := io.Copy(tmp, in); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, dst); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
@@ -49,7 +100,10 @@ func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
 
 	// 替换架构占位符
 	downloadURL := strings.ReplaceAll(req.DownloadURL, "{ARCH}", runtime.GOARCH)
-	checksumURL := strings.ReplaceAll(req.ChecksumURL, "{ARCH}", runtime.GOARCH)
+	checksumURL := strings.TrimSpace(strings.ReplaceAll(req.ChecksumURL, "{ARCH}", runtime.GOARCH))
+	if checksumURL == "" {
+		return fmt.Errorf("缺少校验文件地址，拒绝无校验升级")
+	}
 
 	w.sendUpgradeProgress("downloading", 0, "开始下载升级包...")
 	fmt.Printf("📦 开始下载升级包: %s\n", downloadURL)
@@ -59,7 +113,8 @@ func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
 	tmpPath := binaryPath + ".new"
 	backupPath := binaryPath + ".old"
 
-	resp, err := http.Get(downloadURL)
+	dlClient := &http.Client{Timeout: 5 * time.Minute}
+	resp, err := dlClient.Get(downloadURL)
 	if err != nil {
 		return fmt.Errorf("下载升级包失败: %v", err)
 	}
@@ -80,10 +135,16 @@ func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
 	buf := make([]byte, 32*1024)
 	lastPercent := 0
 	hasher := sha256.New()
+	limitedBody := io.LimitReader(resp.Body, maxAgentUpgradeBytes+1)
 
 	for {
-		n, readErr := resp.Body.Read(buf)
+		n, readErr := limitedBody.Read(buf)
 		if n > 0 {
+			if downloaded+int64(n) > maxAgentUpgradeBytes {
+				outFile.Close()
+				os.Remove(tmpPath)
+				return fmt.Errorf("升级包超过允许大小上限 (%d bytes)", maxAgentUpgradeBytes)
+			}
 			if _, wErr := outFile.Write(buf[:n]); wErr != nil {
 				outFile.Close()
 				os.Remove(tmpPath)
@@ -108,7 +169,10 @@ func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
 			return fmt.Errorf("读取升级包失败: %v", readErr)
 		}
 	}
-	outFile.Close()
+	if err := outFile.Close(); err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("关闭升级包临时文件失败: %v", err)
+	}
 
 	if downloaded == 0 {
 		os.Remove(tmpPath)
@@ -117,43 +181,51 @@ func (w *WebSocketReporter) handleUpgradeAgent(data interface{}) error {
 
 	w.sendUpgradeProgress("downloading", 100, fmt.Sprintf("下载完成 (%d bytes)", downloaded))
 
-	// Checksum 校验
-	if checksumURL != "" {
-		w.sendUpgradeProgress("verifying", 0, "校验文件完整性...")
-		checksumResp, err := http.Get(checksumURL)
-		if err == nil {
-			defer checksumResp.Body.Close()
-			if checksumResp.StatusCode == http.StatusOK {
-				checksumBody, err := io.ReadAll(checksumResp.Body)
-				if err == nil {
-					// 格式: "<hash>  <filename>" 或 "<hash>"
-					expectedHash := strings.TrimSpace(strings.Split(string(checksumBody), " ")[0])
-					actualHash := hex.EncodeToString(hasher.Sum(nil))
-					if !strings.EqualFold(expectedHash, actualHash) {
-						os.Remove(tmpPath)
-						return fmt.Errorf("校验失败: 期望 %s, 实际 %s", expectedHash, actualHash)
-					}
-					fmt.Printf("✅ Checksum 校验通过: %s\n", actualHash)
-				}
-			}
-		}
-		w.sendUpgradeProgress("verifying", 100, "校验通过")
+	// Checksum 校验 (fail-closed)
+	w.sendUpgradeProgress("verifying", 0, "校验文件完整性...")
+	checksumClient := &http.Client{Timeout: 30 * time.Second}
+	checksumResp, err := checksumClient.Get(checksumURL)
+	if err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("下载校验文件失败: %v", err)
 	}
+	defer checksumResp.Body.Close()
+	if checksumResp.StatusCode != http.StatusOK {
+		os.Remove(tmpPath)
+		return fmt.Errorf("下载校验文件失败, HTTP状态码: %d", checksumResp.StatusCode)
+	}
+	checksumBody, err := io.ReadAll(io.LimitReader(checksumResp.Body, maxAgentChecksumBytes))
+	if err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("读取校验文件失败: %v", err)
+	}
+	fields := strings.Fields(string(checksumBody))
+	if len(fields) == 0 || !isValidSHA256Hex(fields[0]) {
+		os.Remove(tmpPath)
+		return fmt.Errorf("校验文件格式无效")
+	}
+	expectedHash := fields[0]
+	actualHash := hex.EncodeToString(hasher.Sum(nil))
+	if !strings.EqualFold(expectedHash, actualHash) {
+		os.Remove(tmpPath)
+		return fmt.Errorf("校验失败: 期望 %s, 实际 %s", expectedHash, actualHash)
+	}
+	fmt.Printf("✅ Checksum 校验通过: %s\n", actualHash)
+	w.sendUpgradeProgress("verifying", 100, "校验通过")
 
 	if err := os.Chmod(tmpPath, 0755); err != nil {
 		os.Remove(tmpPath)
 		return fmt.Errorf("设置执行权限失败: %v", err)
 	}
 
-	// 备份旧版本
+	// 备份旧版本（原子写入）
 	w.sendUpgradeProgress("installing", 50, "备份旧版本...")
 	if _, err := os.Stat(binaryPath); err == nil {
-		// 复制旧文件作为备份（不用 rename，因为可能正在运行）
-		oldData, err := os.ReadFile(binaryPath)
-		if err == nil {
-			_ = os.WriteFile(backupPath, oldData, 0755)
-			fmt.Println("📦 旧版本已备份到", backupPath)
+		if err := copyFileAtomic(binaryPath, backupPath, 0755); err != nil {
+			os.Remove(tmpPath)
+			return fmt.Errorf("备份旧版本失败: %v", err)
 		}
+		fmt.Println("📦 旧版本已备份到", backupPath)
 	}
 
 	w.sendUpgradeProgress("installing", 80, "准备重启...")
@@ -196,15 +268,9 @@ func (w *WebSocketReporter) handleRollbackAgent(data interface{}) error {
 	fmt.Println("🔄 开始回退到旧版本...")
 
 	if InContainer() {
-		// The running binary can't be written in place; copy the backup
-		// beside it and rename over it.
-		data, err := os.ReadFile(backupPath)
-		if err != nil {
-			return fmt.Errorf("读取备份失败: %v", err)
-		}
 		tmpPath := binaryPath + ".new"
-		if err := os.WriteFile(tmpPath, data, 0755); err != nil {
-			return fmt.Errorf("写入备份失败: %v", err)
+		if err := copyFileAtomic(backupPath, tmpPath, 0755); err != nil {
+			return fmt.Errorf("准备回退文件失败: %v", err)
 		}
 		if err := installAndRestartInContainer(tmpPath, binaryPath); err != nil {
 			os.Remove(tmpPath)
@@ -214,8 +280,12 @@ func (w *WebSocketReporter) handleRollbackAgent(data interface{}) error {
 		return nil
 	}
 
-	// 执行回退脚本（同升级逻辑，使用 systemd-run 避免 cgroup 问题）
-	script := buildAgentServiceScript(binaryPath, "cp "+tuneShellQuote(backupPath)+" "+tuneShellQuote(binaryPath))
+	// 执行回退脚本（同升级逻辑，使用 systemd-run 避免 cgroup 问题），通过临时文件原子替换
+	tmpPath := binaryPath + ".new"
+	replaceCmd := "cp " + tuneShellQuote(backupPath) + " " + tuneShellQuote(tmpPath) +
+		" && chmod 755 " + tuneShellQuote(tmpPath) +
+		" && mv " + tuneShellQuote(tmpPath) + " " + tuneShellQuote(binaryPath)
+	script := buildAgentServiceScript(binaryPath, replaceCmd)
 	cmd := agentRestartCommand(script)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("启动回退脚本失败: %v", err)
@@ -271,18 +341,52 @@ func updateLocalConfigJSON(httpVal int, tlsVal int, socksVal int) error {
 	}
 
 	var cfg LocalConfig
-	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &cfg)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("读取 config.json 失败: %w", err)
+		}
+	} else if len(strings.TrimSpace(string(b))) > 0 {
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			return fmt.Errorf("解析 config.json 失败: %w", err)
+		}
 	}
 
 	cfg.Http = httpVal
 	cfg.Tls = tlsVal
 	cfg.Socks = socksVal
 
-	// 写回
+	// 原子写回，权限 0600 保护 secret
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".config-tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }

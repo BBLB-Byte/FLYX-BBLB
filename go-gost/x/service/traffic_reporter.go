@@ -67,18 +67,24 @@ func buildReportURLCandidates(addr string, secret string) (upload []string, conf
 		normalizedAddr = strings.TrimSpace(addr)
 	}
 
+	escapedSecret := url.QueryEscape(secret)
+	if mapToHTTPScheme(explicitScheme) == "https" {
+		return []string{"https://" + normalizedAddr + "/flow/upload?secret=" + escapedSecret},
+			[]string{"https://" + normalizedAddr + "/flow/config?secret=" + escapedSecret}
+	}
+
 	schemes := []string{"https", "http"}
 	if mappedScheme := mapToHTTPScheme(explicitScheme); mappedScheme == "http" {
 		schemes = []string{"http", "https"}
 	}
 
 	upload = []string{
-		schemes[0] + "://" + normalizedAddr + "/flow/upload?secret=" + secret,
-		schemes[1] + "://" + normalizedAddr + "/flow/upload?secret=" + secret,
+		schemes[0] + "://" + normalizedAddr + "/flow/upload?secret=" + escapedSecret,
+		schemes[1] + "://" + normalizedAddr + "/flow/upload?secret=" + escapedSecret,
 	}
 	config = []string{
-		schemes[0] + "://" + normalizedAddr + "/flow/config?secret=" + secret,
-		schemes[1] + "://" + normalizedAddr + "/flow/config?secret=" + secret,
+		schemes[0] + "://" + normalizedAddr + "/flow/config?secret=" + escapedSecret,
+		schemes[1] + "://" + normalizedAddr + "/flow/config?secret=" + escapedSecret,
 	}
 	return upload, config
 }
@@ -155,6 +161,19 @@ func prioritizeURLs(urls []string, preferred string) []string {
 	return ordered
 }
 
+func sanitizeReportURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := u.Query()
+	if q.Get("secret") != "" {
+		q.Set("secret", "***")
+		u.RawQuery = q.Encode()
+	}
+	return u.String()
+}
+
 func postJSONWithFallback(ctx context.Context, urls []string, requestBody []byte, userAgent string, timeout time.Duration, preferred *string) (bool, error) {
 	if len(urls) == 0 {
 		return false, fmt.Errorf("上报URL未设置")
@@ -164,11 +183,12 @@ func postJSONWithFallback(ctx context.Context, urls []string, requestBody []byte
 
 	var errs []string
 	for i, targetURL := range orderedURLs {
+		safeURL := sanitizeReportURL(targetURL)
 		req, err := http.NewRequest("POST", targetURL, bytes.NewBuffer(requestBody))
 		if err != nil {
-			errs = append(errs, fmt.Sprintf("%s => 创建请求失败: %v", targetURL, err))
+			errs = append(errs, fmt.Sprintf("%s => 创建请求失败: %v", safeURL, err))
 			if i < len(orderedURLs)-1 {
-				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 创建请求失败: %v\n", targetURL, err)
+				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 创建请求失败: %v\n", safeURL, err)
 			}
 			continue
 		}
@@ -178,9 +198,9 @@ func postJSONWithFallback(ctx context.Context, urls []string, requestBody []byte
 
 		resp, err := reportDo(ctx, req, timeout)
 		if err != nil {
-			errs = append(errs, fmt.Sprintf("%s => 请求失败: %v", targetURL, err))
+			errs = append(errs, fmt.Sprintf("%s => 请求失败: %v", safeURL, err))
 			if i < len(orderedURLs)-1 {
-				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 请求失败: %v\n", targetURL, err)
+				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 请求失败: %v\n", safeURL, err)
 			}
 			continue
 		}
@@ -189,17 +209,17 @@ func postJSONWithFallback(ctx context.Context, urls []string, requestBody []byte
 		_, readErr := responseBytes.ReadFrom(resp.Body)
 		resp.Body.Close()
 		if readErr != nil {
-			errs = append(errs, fmt.Sprintf("%s => 读取响应失败: %v", targetURL, readErr))
+			errs = append(errs, fmt.Sprintf("%s => 读取响应失败: %v", safeURL, readErr))
 			if i < len(orderedURLs)-1 {
-				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 读取响应失败: %v\n", targetURL, readErr)
+				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 读取响应失败: %v\n", safeURL, readErr)
 			}
 			continue
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			errs = append(errs, fmt.Sprintf("%s => HTTP响应错误: %d %s", targetURL, resp.StatusCode, resp.Status))
+			errs = append(errs, fmt.Sprintf("%s => HTTP响应错误: %d %s", safeURL, resp.StatusCode, resp.Status))
 			if i < len(orderedURLs)-1 {
-				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => HTTP响应错误: %d %s\n", targetURL, resp.StatusCode, resp.Status)
+				fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => HTTP响应错误: %d %s\n", safeURL, resp.StatusCode, resp.Status)
 			}
 			continue
 		}
@@ -207,15 +227,15 @@ func postJSONWithFallback(ctx context.Context, urls []string, requestBody []byte
 		responseText := strings.TrimSpace(responseBytes.String())
 		if responseText == "ok" {
 			if i > 0 {
-				fmt.Printf("↪️ HTTP上报已自动回退到: %s\n", targetURL)
+				fmt.Printf("↪️ HTTP上报已自动回退到: %s\n", safeURL)
 			}
 			storePreferredURL(preferred, targetURL)
 			return true, nil
 		}
 
-		errs = append(errs, fmt.Sprintf("%s => 服务器响应: %s (期望: ok)", targetURL, responseText))
+		errs = append(errs, fmt.Sprintf("%s => 服务器响应: %s (期望: ok)", safeURL, responseText))
 		if i < len(orderedURLs)-1 {
-			fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 服务器响应: %s (期望: ok)\n", targetURL, responseText)
+			fmt.Printf("⚠️ HTTP上报尝试失败，准备回退: %s => 服务器响应: %s (期望: ok)\n", safeURL, responseText)
 		}
 	}
 
