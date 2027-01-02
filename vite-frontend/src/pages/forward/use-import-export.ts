@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 
 import { createForward } from "@/api";
 import { copyWithToast } from "@/utils/clipboard";
+import { isValidForwardTargetAddress } from "@/pages/forward/address";
 import {
   convertNyItemToForwardInput,
   parseNyFormatData,
@@ -137,9 +138,9 @@ export function useForwardImportExport(
           return;
         }
 
-        for (let index = 0; index < parsedItems.length; index++) {
-          const item = parsedItems[index];
-          const lineNumber = index + 1;
+        for (const item of parsedItems) {
+          const lineNumber = item.startLine;
+          const location = { endLine: item.endLine, ordinal: item.ordinal };
 
           if (item.error) {
             appendResult(
@@ -147,6 +148,8 @@ export function useForwardImportExport(
                 lineNumber,
                 item.line,
                 item.error || "解析失败",
+                undefined,
+                location,
               ),
             );
 
@@ -155,7 +158,13 @@ export function useForwardImportExport(
 
           if (!item.parsed) {
             appendResult(
-              failedForwardImportResult(lineNumber, item.line, "解析失败"),
+              failedForwardImportResult(
+                lineNumber,
+                item.line,
+                "解析失败",
+                undefined,
+                location,
+              ),
             );
 
             continue;
@@ -181,6 +190,7 @@ export function useForwardImportExport(
                 nyForwardInput.name,
                 response,
                 successMessage,
+                location,
               ),
             );
           } catch {
@@ -190,6 +200,7 @@ export function useForwardImportExport(
                 item.line,
                 "网络错误，创建失败",
                 nyForwardInput.name,
+                location,
               ),
             );
           }
@@ -233,9 +244,8 @@ export function useForwardImportExport(
           }
 
           const addresses = remoteAddr.trim().split(",");
-          const addressPattern = /^[^:]+:\d+$/;
           const isValidFormat = addresses.every((addr) =>
-            addressPattern.test(addr.trim()),
+            isValidForwardTargetAddress(addr),
           );
 
           if (!isValidFormat) {

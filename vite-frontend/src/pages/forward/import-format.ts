@@ -1,3 +1,5 @@
+import { isValidForwardTargetAddress } from "./address.ts";
+
 export interface NyImportItem {
   dest: string[];
   listen_port: number | null;
@@ -5,12 +7,17 @@ export interface NyImportItem {
 }
 
 export interface ParsedNyImportLine {
+  /** Raw input fragment, trimmed — shown in the import result list. */
   line: string;
+  /** 1-based line in the original input where the fragment starts. */
+  startLine: number;
+  /** 1-based line where the fragment ends (equal to startLine for one-liners). */
+  endLine: number;
+  /** 1-based order among fragments that start on the same line, when > 1. */
+  ordinal?: number;
   parsed?: NyImportItem;
   error?: string;
 }
-
-const ADDRESS_PATTERN = /^[^:]+:\d+$/;
 
 const getAliasField = (
   item: Record<string, unknown>,
@@ -85,9 +92,16 @@ const isValidListenPort = (value: unknown): value is number => {
   );
 };
 
-const validateNyItem = (line: string, value: unknown): ParsedNyImportLine => {
+const validateNyItem = (
+  fragment: string,
+  value: unknown,
+  startLine: number,
+  endLine: number,
+): ParsedNyImportLine => {
+  const base = { line: fragment, startLine, endLine };
+
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { line, error: "JSON结构错误" };
+    return { ...base, error: "JSON结构错误" };
   }
 
   const item = value as Record<string, unknown>;
@@ -104,34 +118,34 @@ const validateNyItem = (line: string, value: unknown): ParsedNyImportLine => {
   const normalizedListenPort = normalizeListenPort(listenPortRaw);
 
   if (!normalizedDest || normalizedDest.length === 0) {
-    return { line, error: "dest数组为空或格式错误" };
+    return { ...base, error: "dest数组为空或格式错误" };
   }
 
   if (typeof name !== "string" || name.trim() === "") {
-    return { line, error: "name不能为空" };
+    return { ...base, error: "name不能为空" };
   }
 
   if (normalizedListenPort === undefined) {
-    return { line, error: "listen_port格式错误，应为1-65535之间的数字" };
+    return { ...base, error: "listen_port格式错误，应为1-65535之间的数字" };
   }
 
   if (
     normalizedListenPort !== null &&
     !isValidListenPort(normalizedListenPort)
   ) {
-    return { line, error: "listen_port必须为1-65535之间的数字" };
+    return { ...base, error: "listen_port必须为1-65535之间的数字" };
   }
 
   const invalid = normalizedDest.find(
-    (itemValue) => !ADDRESS_PATTERN.test(itemValue),
+    (itemValue) => !isValidForwardTargetAddress(itemValue),
   );
 
   if (invalid) {
-    return { line, error: `目标地址格式错误: ${invalid}` };
+    return { ...base, error: `目标地址格式错误: ${invalid}` };
   }
 
   return {
-    line,
+    ...base,
     parsed: {
       dest: normalizedDest,
       listen_port: normalizedListenPort,
@@ -140,14 +154,17 @@ const validateNyItem = (line: string, value: unknown): ParsedNyImportLine => {
   };
 };
 
-const splitConcatenatedJsonObjects = (input: string): string[] => {
-  const result: string[] = [];
+/**
+ * Index just past the "}" that closes the object starting at `start`, or -1
+ * when it never closes. Braces inside string literals are ignored, including
+ * escaped quotes and backslashes.
+ */
+const findObjectEnd = (input: string, start: number): number => {
   let depth = 0;
-  let start = -1;
   let inString = false;
   let escaping = false;
 
-  for (let i = 0; i < input.length; i += 1) {
+  for (let i = start; i < input.length; i += 1) {
     const char = input[i];
 
     if (escaping) {
@@ -155,79 +172,174 @@ const splitConcatenatedJsonObjects = (input: string): string[] => {
       continue;
     }
 
-    if (char === "\\") {
-      escaping = true;
+    if (inString) {
+      if (char === "\\") {
+        escaping = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+
       continue;
     }
 
     if (char === '"') {
-      inString = !inString;
-      continue;
-    }
-
-    if (inString) {
+      inString = true;
       continue;
     }
 
     if (char === "{") {
-      if (depth === 0) {
-        start = i;
-      }
       depth += 1;
       continue;
     }
 
     if (char === "}") {
       depth -= 1;
-      if (depth === 0 && start >= 0) {
-        result.push(input.slice(start, i + 1));
-        start = -1;
+
+      if (depth === 0) {
+        return i + 1;
+      }
+
+      if (depth < 0) {
+        return -1;
       }
     }
   }
 
-  return result;
+  return -1;
 };
 
+const countNewlines = (text: string): number => {
+  let count = 0;
+
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === "\n") {
+      count += 1;
+    }
+  }
+
+  return count;
+};
+
+/**
+ * Parses ny-style import input: one or more JSON objects, either concatenated
+ * or separated by any amount of whitespace / newlines. Every non-whitespace
+ * fragment that is not a valid object becomes an error entry with its line
+ * range, so malformed input can never be dropped silently.
+ */
 export const parseNyFormatData = (input: string): ParsedNyImportLine[] => {
-  const trimmed = input.trim();
+  const results: ParsedNyImportLine[] = [];
+  const total = input.length;
+  let index = 0;
+  let line = 1;
 
-  if (!trimmed) {
-    return [];
+  while (index < total) {
+    // Skip whitespace (including newlines); pure whitespace is never an error.
+    while (index < total && /\s/.test(input[index])) {
+      if (input[index] === "\n") {
+        line += 1;
+      }
+
+      index += 1;
+    }
+
+    if (index >= total) {
+      break;
+    }
+
+    if (input[index] === "{") {
+      const startLine = line;
+      const end = findObjectEnd(input, index);
+
+      if (end < 0) {
+        const text = input.slice(index).trim();
+        const endLine = startLine + countNewlines(text);
+
+        results.push({
+          line: text,
+          startLine,
+          endLine,
+          error: "JSON对象未闭合",
+        });
+        break;
+      }
+
+      const text = input.slice(index, end);
+      const endLine = startLine + countNewlines(text);
+
+      line = endLine;
+      index = end;
+
+      try {
+        const parsed = JSON.parse(text);
+
+        results.push(validateNyItem(text.trim(), parsed, startLine, endLine));
+      } catch {
+        results.push({
+          line: text.trim(),
+          startLine,
+          endLine,
+          error: "JSON解析失败",
+        });
+      }
+
+      continue;
+    }
+
+    // Not a JSON object: collect everything up to the next balanced object (or
+    // the end of the input) and report it as one invalid fragment.
+    const startLine = line;
+    let cursor = index;
+    let nextObject = -1;
+
+    while (cursor < total) {
+      if (input[cursor] === "{" && findObjectEnd(input, cursor) > 0) {
+        nextObject = cursor;
+        break;
+      }
+
+      cursor += 1;
+    }
+
+    const stopAt = nextObject >= 0 ? nextObject : total;
+    const text = input.slice(index, stopAt).trim();
+    const endLine = startLine + countNewlines(input.slice(index, stopAt));
+
+    if (text) {
+      results.push({
+        line: text,
+        startLine,
+        endLine,
+        error: "无法解析的内容",
+      });
+    }
+
+    line = endLine;
+    index = stopAt;
+
+    if (nextObject < 0) {
+      break;
+    }
   }
 
-  const parsedResults: ParsedNyImportLine[] = [];
-  const objectChunks = splitConcatenatedJsonObjects(trimmed);
+  // Several fragments on one line are distinguished by their order.
+  const perLine = new Map<number, number>();
 
-  if (objectChunks.length > 0) {
-    objectChunks.forEach((chunk) => {
-      try {
-        const parsed = JSON.parse(chunk);
-
-        parsedResults.push(validateNyItem(chunk, parsed));
-      } catch {
-        parsedResults.push({ line: chunk, error: "JSON解析失败" });
-      }
-    });
-
-    return parsedResults;
+  for (const result of results) {
+    perLine.set(result.startLine, (perLine.get(result.startLine) ?? 0) + 1);
   }
 
-  trimmed
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .forEach((line) => {
-      try {
-        const parsed = JSON.parse(line);
+  const seen = new Map<number, number>();
 
-        parsedResults.push(validateNyItem(line, parsed));
-      } catch {
-        parsedResults.push({ line, error: "JSON解析失败" });
-      }
-    });
+  for (const result of results) {
+    if ((perLine.get(result.startLine) ?? 0) > 1) {
+      const next = (seen.get(result.startLine) ?? 0) + 1;
 
-  return parsedResults;
+      seen.set(result.startLine, next);
+      result.ordinal = next;
+    }
+  }
+
+  return results;
 };
 
 export const convertNyItemToForwardInput = (item: NyImportItem) => {

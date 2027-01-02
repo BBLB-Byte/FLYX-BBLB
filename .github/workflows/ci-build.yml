@@ -54,6 +54,9 @@ jobs:
       - name: Build status page theme
         run: pnpm run build:status-theme
 
+      - name: Unit tests
+        run: node --experimental-strip-types --test src/pages/forward/import-format.test.ts
+
       # The online demo answers the API from a recording: fail when a page
       # breaks or asks for something that was never recorded.
       - name: Check online demo

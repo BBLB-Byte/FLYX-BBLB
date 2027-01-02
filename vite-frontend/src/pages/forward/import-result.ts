@@ -14,6 +14,10 @@ export interface ForwardSaveEvaluation {
 
 export interface ForwardImportResult {
   lineNumber: number;
+  /** Last line of a multi-line fragment; absent or equal to lineNumber otherwise. */
+  lineEndNumber?: number;
+  /** 1-based order among fragments that start on the same line, when > 1. */
+  lineOrdinal?: number;
   line: string;
   outcome: ForwardSaveOutcome;
   success: boolean;
@@ -21,6 +25,28 @@ export interface ForwardImportResult {
   warnings: string[];
   forwardName?: string;
 }
+
+export interface ForwardImportLocation {
+  endLine?: number;
+  ordinal?: number;
+}
+
+const locationFields = (
+  lineNumber: number,
+  location?: ForwardImportLocation,
+): Pick<ForwardImportResult, "lineEndNumber" | "lineOrdinal"> => {
+  const fields: Pick<ForwardImportResult, "lineEndNumber" | "lineOrdinal"> = {};
+
+  if (location?.endLine && location.endLine > lineNumber) {
+    fields.lineEndNumber = location.endLine;
+  }
+
+  if (location?.ordinal && location.ordinal > 0) {
+    fields.lineOrdinal = location.ordinal;
+  }
+
+  return fields;
+};
 
 export function extractForwardWarnings(data: unknown): string[] {
   if (!data || typeof data !== "object") return [];
@@ -80,6 +106,7 @@ export function buildForwardImportResult(
   forwardName: string | undefined,
   response: ForwardMutationEnvelope,
   successMessage: string,
+  location?: ForwardImportLocation,
 ): ForwardImportResult {
   const evaluation = evaluateForwardMutation(response);
 
@@ -93,6 +120,7 @@ export function buildForwardImportResult(
 
   return {
     lineNumber,
+    ...locationFields(lineNumber, location),
     line,
     outcome: evaluation.outcome,
     success: evaluation.outcome !== "failed",
@@ -107,9 +135,11 @@ export function failedForwardImportResult(
   line: string,
   message: string,
   forwardName?: string,
+  location?: ForwardImportLocation,
 ): ForwardImportResult {
   return {
     lineNumber,
+    ...locationFields(lineNumber, location),
     line,
     outcome: "failed",
     success: false,

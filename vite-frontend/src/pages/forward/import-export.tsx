@@ -383,10 +383,20 @@ export function ImportModal({
                         : isWarning
                           ? "text-warning-700 dark:text-warning"
                           : "text-danger-600 dark:text-danger-400";
+                    // Multi-line fragments show a range; several fragments on
+                    // one line are numbered so they can be told apart.
+                    const lineLabel =
+                      result.lineEndNumber &&
+                      result.lineEndNumber !== result.lineNumber
+                        ? `${result.lineNumber}–${result.lineEndNumber}`
+                        : `${result.lineNumber}`;
+                    const lineSuffix = result.lineOrdinal
+                      ? ` · 第 ${result.lineOrdinal} 条`
+                      : "";
 
                     return (
                       <div
-                        key={`${result.lineNumber}-${result.line}`}
+                        key={`${result.lineNumber}-${result.lineOrdinal ?? 0}-${result.line}`}
                         className="py-2"
                       >
                         <div className="flex items-start gap-2">
@@ -427,7 +437,7 @@ export function ImportModal({
                                 {statusLabel}
                               </span>
                               <span className="text-xs text-default-500">
-                                第 {result.lineNumber} 行
+                                第 {lineLabel} 行{lineSuffix}
                               </span>
                               {result.forwardName && (
                                 <>
@@ -451,7 +461,7 @@ export function ImportModal({
                                 {result.warnings.map(
                                   (warning, warningIndex) => (
                                     <li
-                                      key={`${result.lineNumber}-warning-${warningIndex}`}
+                                      key={`${result.lineNumber}-${result.lineOrdinal ?? 0}-warning-${warningIndex}`}
                                     >
                                       ⚠ {warning}
                                     </li>
