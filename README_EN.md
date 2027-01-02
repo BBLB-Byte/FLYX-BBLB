@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.6
+## Version 1.1.7
+
+Version 1.1.7 deletes the old kernel / inbound / subscription / sharing handlers and background loops that have had no callers since 1.1.0 (1372 lines), while keeping the legacy tables, old service-name resolution and shared-runtime reconciliation for upgrades.
 
 Version 1.1.6 fixes the NY importer dropping unparsable fragments, mis-numbered lines, and rejected IPv6 targets. Creation rollback now covers entries whose command was applied but whose reply timed out, and late replies no longer confuse the next command. Cleanup tasks are dropped when their server is deleted, claimed exclusively between timer and reconnect retries, backed off after failures, and can be inspected or retried through admin endpoints. The overview now lists recent rules by creation time and shows complete counts for pending items and expiring servers.
 
