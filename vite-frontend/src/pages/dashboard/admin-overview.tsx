@@ -423,15 +423,15 @@ export default function DashboardPage() {
     const shownServers = [...servers]
       .sort((a, b) => Number(a.status ?? 0) - Number(b.status ?? 0))
       .slice(0, 8);
-    const expiring = servers
+    const expiringAll = servers
       .filter(
         (server) =>
           server.expiryTime &&
           server.expiryTime - now <= EXPIRY_WINDOW &&
           !server.expiryReminderDismissed,
       )
-      .sort((a, b) => (a.expiryTime ?? 0) - (b.expiryTime ?? 0))
-      .slice(0, 6);
+      .sort((a, b) => (a.expiryTime ?? 0) - (b.expiryTime ?? 0));
+    const expiring = expiringAll.slice(0, 6);
 
     return {
       onlineServers: onlineServers.length,
@@ -447,15 +447,16 @@ export default function DashboardPage() {
       topForwardMax,
       shownServers,
       expiring,
+      expiringTotal: expiringAll.length,
       hasCustomResetDay: servers.some(
         (server) => Number(server.trafficResetDay ?? 0) > 1,
       ),
     };
   }, [monthTraffic, servers, tunnels, forwardOverview]);
 
-  const issues = useMemo(() => {
+  const { issues, issuesTotal } = useMemo(() => {
     const now = Date.now();
-    const items: Array<{
+    const serverItems: Array<{
       key: string;
       title: string;
       detail: string;
@@ -465,7 +466,7 @@ export default function DashboardPage() {
 
     servers.forEach((server) => {
       if (!isOnline(server.status)) {
-        items.push({
+        serverItems.push({
           key: `server-${server.id}`,
           title: server.name,
           detail: t("服务器离线，Agent 尚未连接"),
@@ -481,7 +482,7 @@ export default function DashboardPage() {
         const expired = server.expiryTime <= now;
         const days = Math.ceil((server.expiryTime - now) / DAY);
 
-        items.push({
+        serverItems.push({
           key: `expiry-${server.id}`,
           title: server.name,
           detail: expired
@@ -493,6 +494,8 @@ export default function DashboardPage() {
       }
     });
 
+    const items = [...serverItems];
+
     forwardOverview.pausedForwards.forEach((forward) => {
       items.push({
         key: `forward-${forward.id}`,
@@ -503,9 +506,14 @@ export default function DashboardPage() {
       });
     });
 
-    return items
-      .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "danger" ? -1 : 1))
-      .slice(0, 8);
+    return {
+      issues: items
+        .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "danger" ? -1 : 1))
+        .slice(0, 8),
+      // pausedForwards is capped at 8 by the overview endpoint, so the total
+      // comes from pausedCount instead of the truncated list.
+      issuesTotal: serverItems.length + forwardOverview.pausedCount,
+    };
   }, [servers, forwardOverview, t]);
 
   const trafficUpdatedAt =
@@ -930,7 +938,7 @@ export default function DashboardPage() {
               {t("需要处理")}
             </h2>
             <span className="text-xs tabular-nums text-default-400">
-              {statusIncomplete ? "—" : issues.length}
+              {statusIncomplete ? "—" : issuesTotal}
             </span>
           </div>
           {statusIncomplete && (
@@ -972,6 +980,32 @@ export default function DashboardPage() {
               ))}
             </div>
           )}
+          {!statusIncomplete && issuesTotal > issues.length && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-default-400">
+              <span>
+                {t("仅展示前 {shown} 条，共 {total} 条", {
+                  shown: issues.length,
+                  total: issuesTotal,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  className="text-default-500 hover:text-foreground"
+                  type="button"
+                  onClick={() => navigate("/node")}
+                >
+                  {t("查看服务器")}
+                </button>
+                <button
+                  className="text-default-500 hover:text-foreground"
+                  type="button"
+                  onClick={() => navigate("/forward")}
+                >
+                  {t("查看转发规则")}
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
@@ -985,7 +1019,7 @@ export default function DashboardPage() {
               </h2>
             </div>
             <span className="text-xs tabular-nums text-default-400">
-              {stats.expiring.length}
+              {stats.expiringTotal}
             </span>
           </div>
           <div className="divide-y divide-divider/80">
@@ -1021,6 +1055,23 @@ export default function DashboardPage() {
               );
             })}
           </div>
+          {stats.expiringTotal > stats.expiring.length && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-default-400">
+              <span>
+                {t("仅展示前 {shown} 条，共 {total} 条", {
+                  shown: stats.expiring.length,
+                  total: stats.expiringTotal,
+                })}
+              </span>
+              <button
+                className="text-default-500 hover:text-foreground"
+                type="button"
+                onClick={() => navigate("/node")}
+              >
+                {t("查看全部")}
+              </button>
+            </div>
+          )}
         </section>
       )}
 

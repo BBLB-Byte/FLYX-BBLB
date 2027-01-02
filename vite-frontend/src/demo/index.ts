@@ -267,6 +267,7 @@ async function answer(config: InternalAxiosRequestConfig) {
       tunnelId?: number;
       tunnelName?: string;
       remoteAddr?: string;
+      createdTime?: number;
     };
     const rows = (
       (book["forward/list"]?.[0]?.res.data ?? []) as RecordedForward[]
@@ -279,6 +280,7 @@ async function answer(config: InternalAxiosRequestConfig) {
       status: forward.status ?? 0,
       inFlow: forward.inFlow ?? 0,
       outFlow: forward.outFlow ?? 0,
+      createdTime: forward.createdTime ?? 0,
     }));
 
     return {
@@ -297,7 +299,9 @@ async function answer(config: InternalAxiosRequestConfig) {
               b.inFlow + b.outFlow - (a.inFlow + a.outFlow) || a.id - b.id,
           )
           .slice(0, 6),
-        recentForwards: rows.slice(0, 8),
+        recentForwards: [...rows]
+          .sort((a, b) => b.createdTime - a.createdTime || b.id - a.id)
+          .slice(0, 8),
         pausedForwards: rows.filter((row) => row.status !== 1).slice(0, 8),
       },
       ts: Date.now(),

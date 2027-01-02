@@ -81,7 +81,9 @@ func TestForwardOverviewContract(t *testing.T) {
 			t.Fatalf("top list not descending: %+v", overview.TopForwards)
 		}
 	}
-	if len(overview.RecentForwards) != 8 || overview.RecentForwards[0].Name != "overview-forward-0" || overview.RecentForwards[7].Name != "overview-forward-7" {
+	// "Recent" follows creation time, not the manual list order (inx): the
+	// newest eight are forwards 9..2 even though inx ASC would start at 0.
+	if len(overview.RecentForwards) != 8 || overview.RecentForwards[0].Name != "overview-forward-9" || overview.RecentForwards[7].Name != "overview-forward-2" {
 		t.Fatalf("unexpected recent list: %+v", overview.RecentForwards)
 	}
 	if len(overview.PausedForwards) != 2 || overview.PausedForwards[0].Status != 0 || overview.PausedForwards[1].Status != -1 {

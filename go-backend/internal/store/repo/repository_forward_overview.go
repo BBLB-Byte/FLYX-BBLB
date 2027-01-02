@@ -61,11 +61,13 @@ func (r *Repository) GetForwardOverview() (*ForwardOverview, error) {
 		return nil, err
 	}
 
+	// "Recent" means most recently created, independent of the manual list
+	// order (inx) the user may have arranged on the forward page.
 	recent := make([]ForwardOverviewRow, 0, 8)
 	if err := r.db.Table("forward").
 		Select("forward.id, forward.name, forward.tunnel_id, COALESCE(tunnel.name, '') AS tunnel_name, COALESCE(forward.remote_addr, '') AS remote_addr, forward.status, forward.in_flow, forward.out_flow").
 		Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
-		Order("forward.inx ASC, forward.id ASC").
+		Order("forward.created_time DESC, forward.id DESC").
 		Limit(8).
 		Scan(&recent).Error; err != nil {
 		return nil, err

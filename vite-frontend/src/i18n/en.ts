@@ -296,6 +296,8 @@ export const EN_DICT: Record<string, string> = {
   "服务器将在 {days} 天后到期": "Server expires in {days} day(s)",
   最近转发规则: "Recent forwarding rules",
   查看全部: "View all",
+  查看服务器: "View servers",
+  "仅展示前 {shown} 条，共 {total} 条": "Showing the first {shown} of {total}",
   未分类: "Uncategorized",
   "还没有服务器，先添加一台并安装 Agent":
     "No servers yet. Add one and install the Agent first",
