@@ -1,6 +1,7 @@
 package security
 
 import (
+	"crypto/subtle"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -18,7 +19,7 @@ func VerifyPassword(storedHash, plain string) (bool, bool) {
 	if strings.HasPrefix(storedHash, "$2") {
 		return bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(plain)) == nil, false
 	}
-	if MD5(plain) == storedHash {
+	if subtle.ConstantTimeCompare([]byte(MD5(plain)), []byte(storedHash)) == 1 {
 		return true, true
 	}
 	return false, false

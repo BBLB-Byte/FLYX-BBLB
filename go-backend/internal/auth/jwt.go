@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -67,7 +68,12 @@ func ValidateToken(token, secret string) (Claims, bool) {
 	return claims, true
 }
 
+const maxJWTTokenLen = 8192
+
 func ParseClaims(token, secret string) (Claims, error) {
+	if len(token) == 0 || len(token) > maxJWTTokenLen {
+		return Claims{}, errors.New("invalid token")
+	}
 	parts := splitToken(token)
 	if len(parts) != 3 {
 		return Claims{}, errors.New("invalid token")
@@ -97,18 +103,7 @@ func ParseClaims(token, secret string) (Claims, error) {
 }
 
 func splitToken(token string) []string {
-	parts := make([]string, 0, 3)
-	current := ""
-	for i := 0; i < len(token); i++ {
-		if token[i] == '.' {
-			parts = append(parts, current)
-			current = ""
-			continue
-		}
-		current += string(token[i])
-	}
-	parts = append(parts, current)
-	return parts
+	return strings.SplitN(token, ".", 4)
 }
 
 func encodeJSON(v interface{}) (string, error) {

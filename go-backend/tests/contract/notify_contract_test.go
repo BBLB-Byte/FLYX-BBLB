@@ -71,7 +71,8 @@ func setConfig(t *testing.T, r *repo.Repository, name, value string) {
 
 func TestNotifyTestEndpointContract(t *testing.T) {
 	secret := "contract-jwt-secret"
-	router, _ := setupContractRouter(t, secret)
+	router, r := setupContractRouter(t, secret)
+	setConfig(t, r, "fetch_allow_local", "true")
 	admin, _ := auth.GenerateToken(1, "admin_user", 0, secret)
 	user, _ := auth.GenerateToken(2, "normal_user", 1, secret)
 	sink := &notifySink{}

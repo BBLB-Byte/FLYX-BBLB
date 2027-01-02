@@ -33,7 +33,7 @@ func setupNotifyHandler(t *testing.T) (*Handler, *repo.Repository, func() []noti
 	t.Cleanup(srv.Close)
 
 	now := time.Now().UnixMilli()
-	for k, v := range map[string]string{"notify_enabled": "true", "notify_webhook_url": srv.URL} {
+	for k, v := range map[string]string{"notify_enabled": "true", "notify_webhook_url": srv.URL, fetchAllowLocalConfigKey: "true"} {
 		if err := r.DB().Exec(`INSERT INTO vite_config(name, value, time) VALUES(?, ?, ?)`, k, v, now).Error; err != nil {
 			t.Fatal(err)
 		}

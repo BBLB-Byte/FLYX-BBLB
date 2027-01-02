@@ -60,7 +60,7 @@ func githubReleaseAssetURL(ctx context.Context, repo, tag, file, token string) (
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
 	if err != nil {
 		return "", fmt.Errorf("查询发布 %s 失败: %v", tag, err)
 	}
@@ -96,7 +96,7 @@ func githubLatestTagAPI(ctx context.Context, repo, token string) (string, error)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
 	if err != nil {
 		return "", err
 	}

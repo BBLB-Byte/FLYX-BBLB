@@ -1044,6 +1044,7 @@ func (h *Handler) updatePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	req.NewUsername = strings.TrimSpace(req.NewUsername)
 	exists, err := h.repo.UsernameExistsExceptID(req.NewUsername, userID)
 	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
@@ -1095,12 +1096,20 @@ func (h *Handler) captchaEnabled() (bool, error) {
 	return true, nil
 }
 
+const (
+	maxJSONBodyBytes   = 4 << 20
+	maxBackupBodyBytes = 64 << 20
+	maxFlowBodyBytes   = 16 << 20
+	maxCaptchaTokens   = 10000
+	maxCaptchaTokenLen = 256
+)
+
 func (h *Handler) markCaptchaToken(token string) {
 	if h == nil {
 		return
 	}
 	token = strings.TrimSpace(token)
-	if token == "" {
+	if token == "" || len(token) > maxCaptchaTokenLen {
 		return
 	}
 	now := time.Now().UnixMilli()
@@ -1115,6 +1124,9 @@ func (h *Handler) markCaptchaToken(token string) {
 		if v <= now {
 			delete(h.captchaTokens, k)
 		}
+	}
+	if _, exists := h.captchaTokens[token]; !exists && len(h.captchaTokens) >= maxCaptchaTokens {
+		return
 	}
 	h.captchaTokens[token] = exp
 }
@@ -1159,10 +1171,20 @@ func (h *Handler) writeCaptchaVerifyResult(w http.ResponseWriter, success bool, 
 }
 
 func decodeJSON(body io.ReadCloser, out interface{}) error {
+	return decodeJSONWithLimit(body, out, maxJSONBodyBytes)
+}
+
+func decodeJSONWithLimit(body io.ReadCloser, out interface{}, limit int64) error {
 	defer body.Close()
-	decoder := json.NewDecoder(body)
+	if limit <= 0 {
+		limit = maxJSONBodyBytes
+	}
+	decoder := json.NewDecoder(io.LimitReader(body, limit+1))
 	decoder.DisallowUnknownFields()
-	return decoder.Decode(out)
+	if err := decoder.Decode(out); err != nil {
+		return err
+	}
+	return nil
 }
 
 func parseUserID(sub string) (int64, error) {
@@ -1217,9 +1239,12 @@ func getOrCreateFlowCrypto(secret string) *security.AESCrypto {
 
 func readAndDecryptFlowBody(body io.ReadCloser, secret string) (string, error) {
 	defer body.Close()
-	raw, err := io.ReadAll(body)
+	raw, err := io.ReadAll(io.LimitReader(body, maxFlowBodyBytes+1))
 	if err != nil {
 		return "", err
+	}
+	if len(raw) > maxFlowBodyBytes {
+		return "", fmt.Errorf("request body too large")
 	}
 	text := strings.TrimSpace(string(raw))
 	if text == "" {
@@ -1250,7 +1275,8 @@ func (h *Handler) verifyCloudflareTurnstile(token, secretKey string) bool {
 	if token == "" || secretKey == "" {
 		return false
 	}
-	resp, err := http.PostForm("https://challenges.cloudflare.com/turnstile/v0/siteverify", url.Values{
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.PostForm("https://challenges.cloudflare.com/turnstile/v0/siteverify", url.Values{
 		"secret":   {secretKey},
 		"response": {token},
 	})
@@ -1261,7 +1287,7 @@ func (h *Handler) verifyCloudflareTurnstile(token, secretKey string) bool {
 	var body struct {
 		Success bool `json:"success"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
 		return false
 	}
 	return body.Success
@@ -1297,12 +1323,15 @@ func (h *Handler) backupExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Disposition", "attachment; filename=backup.json")
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(backup); err != nil {
+	payload, err := json.Marshal(backup)
+	if err != nil {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
+
+	w.Header().Set("Content-Disposition", "attachment; filename=backup.json")
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(payload)
 }
 
 type backupImportRequest struct {
@@ -1317,7 +1346,7 @@ func (h *Handler) backupImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req backupImportRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
+	if err := decodeJSONWithLimit(r.Body, &req, maxBackupBodyBytes); err != nil {
 		response.WriteJSON(w, response.Err(500, "请求参数错误"))
 		return
 	}

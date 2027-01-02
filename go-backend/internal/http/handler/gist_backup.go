@@ -15,6 +15,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -147,7 +148,7 @@ func gistOpen(content []byte, password string) ([]byte, bool, error) {
 	if password == "" {
 		return nil, true, errText("这个版本是加密的，请输入上传时用的密码")
 	}
-	if env.KDF != "scrypt" || env.N <= 1 || env.N > 1<<20 || env.R <= 0 || env.R > 32 || env.P <= 0 || env.P > 16 {
+	if env.KDF != "scrypt" || env.N <= 1 || env.N > 1<<17 || env.R <= 0 || env.R > 8 || env.P <= 0 || env.P > 4 || int64(env.N)*int64(env.R)*128 > 64<<20 {
 		return nil, true, errText("不认识的加密格式")
 	}
 	salt, err1 := base64.StdEncoding.DecodeString(env.Salt)
@@ -220,7 +221,7 @@ func gistRequest(ctx context.Context, method, url, token string, body interface{
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
 	if err != nil {
 		return fmt.Errorf("连接 GitHub 失败：%v", err)
 	}
@@ -253,11 +254,26 @@ func gistRequest(ctx context.Context, method, url, token string, body interface{
 	return json.Unmarshal(data, out)
 }
 
+func isAllowedGistRawURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if apiBase, err := url.Parse(gistAPIBase()); err == nil && apiBase.Hostname() != "" && strings.EqualFold(host, apiBase.Hostname()) {
+		return u.Scheme == apiBase.Scheme
+	}
+	return u.Scheme == "https" && (host == "gist.githubusercontent.com" || host == "api.github.com")
+}
+
 // gistContent is a gist file's content; large files come truncated and are
 // read from their raw URL.
 func gistContent(ctx context.Context, token string, f gistFile) ([]byte, error) {
 	if !f.Truncated {
 		return []byte(f.Content), nil
+	}
+	if !isAllowedGistRawURL(f.RawURL) {
+		return nil, errText("Gist 文件地址无效")
 	}
 	var raw []byte
 	if err := gistRequest(ctx, http.MethodGet, f.RawURL, token, nil, &raw); err != nil {

@@ -23,6 +23,9 @@ func RenderTable(plan NodePlan) string {
 	b.WriteString("  chain prerouting {\n")
 	b.WriteString("    type nat hook prerouting priority dstnat; policy accept;\n")
 	for _, rule := range sortedRules(plan.Rules) {
+		if !safeTargetHost(rule.TargetHost) {
+			continue
+		}
 		family := nftAddressFamily(rule.TargetHost)
 		dnatFamily := ""
 		if family != "" {
@@ -48,6 +51,9 @@ func RenderTable(plan NodePlan) string {
 	b.WriteString("  chain forward {\n")
 	b.WriteString("    type filter hook forward priority filter; policy accept;\n")
 	for _, rule := range sortedRules(plan.Rules) {
+		if !safeTargetHost(rule.TargetHost) {
+			continue
+		}
 		family := nftAddressFamily(rule.TargetHost)
 		if family == "" {
 			continue
@@ -133,6 +139,22 @@ func normalizedProtocols(protocols []string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func safeTargetHost(host string) bool {
+	trimmed := strings.Trim(strings.TrimSpace(host), "[]")
+	if trimmed == "" {
+		return false
+	}
+	if net.ParseIP(trimmed) != nil {
+		return true
+	}
+	for _, r := range trimmed {
+		if r <= 0x20 || r == 0x7f || r == '"' || r == '\'' || r == ';' || r == '{' || r == '}' || r == '\\' || r == '`' || r == '$' {
+			return false
+		}
+	}
+	return true
 }
 
 func formatDNATTarget(host string, port int) string {

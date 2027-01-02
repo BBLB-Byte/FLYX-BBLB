@@ -396,8 +396,19 @@ func (h *Handler) notifyTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	saved, app, _ := h.notifyConfig(notifyEventTest)
+	req.TelegramToken = strings.TrimSpace(req.TelegramToken)
+	req.TelegramChatID = strings.TrimSpace(req.TelegramChatID)
+	req.TelegramAPIBase = strings.TrimRight(strings.TrimSpace(req.TelegramAPIBase), "/")
+	req.WebhookURL = strings.TrimSpace(req.WebhookURL)
+	savedBase := strings.TrimRight(strings.TrimSpace(saved.TelegramAPIBase), "/")
 	if req.TelegramToken == "" {
-		req.TelegramToken = saved.TelegramToken
+		// Only reuse the stored bot token when targeting the same API base (or default).
+		if req.TelegramAPIBase == "" || req.TelegramAPIBase == savedBase {
+			req.TelegramToken = saved.TelegramToken
+		} else if saved.TelegramToken != "" {
+			response.WriteJSON(w, response.ErrDefault("修改 Telegram API 地址时请重新填写 Bot Token"))
+			return
+		}
 	}
 	if req.TelegramChatID == "" {
 		req.TelegramChatID = saved.TelegramChatID
@@ -408,9 +419,6 @@ func (h *Handler) notifyTest(w http.ResponseWriter, r *http.Request) {
 	if req.WebhookURL == "" {
 		req.WebhookURL = saved.WebhookURL
 	}
-	req.TelegramToken = strings.TrimSpace(req.TelegramToken)
-	req.TelegramChatID = strings.TrimSpace(req.TelegramChatID)
-	req.WebhookURL = strings.TrimSpace(req.WebhookURL)
 	if req.empty() {
 		response.WriteJSON(w, response.ErrDefault("请先填写 Telegram Bot Token 和 Chat ID，或 Webhook 地址"))
 		return
@@ -419,7 +427,9 @@ func (h *Handler) notifyTest(w http.ResponseWriter, r *http.Request) {
 		Event: notifyEventTest, Title: "测试通知",
 		Message: "收到这条消息说明通知配置正确。", Time: time.Now().UnixMilli(), App: app,
 	}
-	if err := h.notifier.send(r.Context(), req, msg); err != nil {
+	client := fetchClient(h.fetchAllowLocal(), notifySendTimeout)
+	n := &notifier{client: client}
+	if err := n.send(r.Context(), req, msg); err != nil {
 		response.WriteJSON(w, response.ErrDefault("发送失败："+err.Error()))
 		return
 	}
