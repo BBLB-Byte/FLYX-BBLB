@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.2
+## Version 1.1.3
+
+Version 1.1.3 fixes runtime rollback when a multi-entry forward fails to create and adds persisted cleanup retries. Both bulk-import formats now show per-line warnings, rule names, and outcome totals; the overview reports data freshness and supports per-source retries; E2E navigation coverage and unified LF formatting are included.
 
 Version 1.1.2 restores retained functionality that was accidentally removed during the forwarding-only cleanup: per-server monitoring detail access, HTTP / TLS / SOCKS protocol blocking, server latency and cycle traffic on the overview, expiry reminders, and the status theme development guide.
 
@@ -42,7 +44,7 @@ See the [changelog](doc/changelog.md) for details.
 - **Servers and Agent**: add servers, generate install commands, monitor online state, upgrade/roll back the Agent, tune the system, and track expirations.
 - **Automatic address detection**: the Agent reports its hostname, FQDN domain, and interface addresses. The panel combines that data with the Agent WebSocket peer address and a public-IP probe to fill empty IPv4, IPv6, and domain fields.
 - **Tunnels**: entry/exit servers, multi-hop chains, IPv4/IPv6 preference, tunnel diagnostics, and quality monitoring.
-- **Forwarding rules**: TCP/UDP port forwarding, batch actions, ordering, import/export, traffic counters, diagnostics, and redeployment.
+- **Forwarding rules**: TCP/UDP port forwarding, batch actions, ordering, import/export with per-line delivery warnings, traffic counters, diagnostics, and redeployment.
 - **Forwarding engines**: Agent mode and nftables mode, with existing forwarding protocol support preserved.
 - **Single-administrator mode**: one administrator account, with password, passkey, and GitHub sign-in.
 - **Operations**: notifications, public status page, JSON/Gist backups, PostgreSQL, HTTPS installation, and in-panel upgrades.

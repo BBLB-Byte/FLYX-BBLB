@@ -61,6 +61,53 @@ jobs:
           VITE_DEMO=true VITE_BASE=/FLYX-BBLB/demo/ pnpm exec vite build --outDir dist-demo
           node scripts/demo/check.mjs dist-demo
 
+  e2e-dashboard:
+    name: Dashboard E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache-dependency-path: go-backend/go.sum
+
+      - name: Download backend dependencies
+        working-directory: go-backend
+        run: go mod download
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10.28.1
+
+      - name: Install frontend dependencies
+        working-directory: vite-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install E2E dependencies
+        working-directory: tests/e2e
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Install Playwright Chromium
+        working-directory: tests/e2e
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run dashboard E2E
+        working-directory: tests/e2e
+        run: python with_server.py -- python -m pytest test_dashboard.py -v
+
   backend:
     name: Build and Test Go Backend
     runs-on: ubuntu-latest
