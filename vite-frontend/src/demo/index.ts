@@ -257,6 +257,53 @@ async function answer(config: InternalAxiosRequestConfig) {
     };
   }
 
+  if (bare === "forward/overview") {
+    type RecordedForward = {
+      id: number;
+      name?: string;
+      status?: number;
+      inFlow?: number;
+      outFlow?: number;
+      tunnelId?: number;
+      tunnelName?: string;
+      remoteAddr?: string;
+    };
+    const rows = (
+      (book["forward/list"]?.[0]?.res.data ?? []) as RecordedForward[]
+    ).map((forward) => ({
+      id: forward.id,
+      name: forward.name ?? "",
+      tunnelId: forward.tunnelId ?? 0,
+      tunnelName: forward.tunnelName ?? "",
+      remoteAddr: forward.remoteAddr ?? "",
+      status: forward.status ?? 0,
+      inFlow: forward.inFlow ?? 0,
+      outFlow: forward.outFlow ?? 0,
+    }));
+
+    return {
+      code: 0,
+      msg: "操作成功",
+      data: {
+        totalCount: rows.length,
+        activeCount: rows.filter((row) => row.status === 1).length,
+        pausedCount: rows.filter((row) => row.status !== 1).length,
+        totalInFlow: rows.reduce((sum, row) => sum + row.inFlow, 0),
+        totalOutFlow: rows.reduce((sum, row) => sum + row.outFlow, 0),
+        topForwards: [...rows]
+          .filter((row) => row.inFlow + row.outFlow > 0)
+          .sort(
+            (a, b) =>
+              b.inFlow + b.outFlow - (a.inFlow + a.outFlow) || a.id - b.id,
+          )
+          .slice(0, 6),
+        recentForwards: rows.slice(0, 8),
+        pausedForwards: rows.filter((row) => row.status !== 1).slice(0, 8),
+      },
+      ts: Date.now(),
+    };
+  }
+
   if (PROBES[bare]) {
     const [list, field] = PROBES[bare];
     const ids: number[] = JSON.parse(String(config.data || "{}")).ids ?? [];
