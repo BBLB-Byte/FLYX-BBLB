@@ -1,7 +1,7 @@
 name: Build, Push and Release FLYX-BBLB
 
 env:
-  VERSION: "1.1.3"  # 分支触发时的默认版本
+  VERSION: "1.1.4"  # 分支触发时的默认版本
   REGISTRY: ghcr.io
 
 on:

@@ -21,7 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 1.1.3
+## Version 1.1.4
+
+Version 1.1.4 adds a dedicated forwarding overview endpoint so the dashboard no longer fetches the full rule list every 15 seconds. The traffic section now states what each figure counts and when it was updated; frontend API code is split by domain with leftover calls and demo fixtures for removed features deleted; regression tests cover paused-rule replay and repeated reconnects without duplicate services, and the PostgreSQL contract job now runs every PostgreSQL test.
 
 Version 1.1.3 fixes runtime rollback when a multi-entry forward fails to create and adds persisted cleanup retries. Both bulk-import formats now show per-line warnings, rule names, and outcome totals; the overview reports data freshness and supports per-source retries; E2E navigation coverage and unified LF formatting are included.
 
