@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"errors"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,8 +131,9 @@ func TestForwardDeployStatusTracksSuccessFailureAndPending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("offline entry must be skipped with a warning, got error: %v", err)
 	}
-	if len(warnings) == 0 {
-		t.Fatal("offline entry must produce a warning")
+	offlineWarning := strings.Join(warnings, " ")
+	if !strings.Contains(offlineWarning, "不在线，已跳过下发") {
+		t.Fatalf("offline warning = %q, want skip notice", offlineWarning)
 	}
 	row = deployStatusRowOf(t, r, forwardID)
 	if row.State != repo.ForwardDeployStatePending {
@@ -139,6 +142,7 @@ func TestForwardDeployStatusTracksSuccessFailureAndPending(t *testing.T) {
 	if !strings.Contains(row.PendingReason, "不在线") {
 		t.Fatalf("pending reason = %q, want offline explanation", row.PendingReason)
 	}
+	offlineReason := row.PendingReason
 	if row.RetryCount != 2 {
 		t.Fatalf("retry count after offline = %d, want 2", row.RetryCount)
 	}
@@ -146,12 +150,20 @@ func TestForwardDeployStatusTracksSuccessFailureAndPending(t *testing.T) {
 		t.Fatalf("offline attempt must keep the last success time: got %d, want %d", row.LastSuccessTime, successAt)
 	}
 
-	// 4. Reply timeout → pending with the timeout explanation.
+	// 4. Reply timeout → pending with the timeout explanation. The command was
+	// already sent, so the warning must not claim it was skipped.
 	policy.set(func(cleanupAgentCommand) testAgentReply {
 		return testAgentReply{reply: false}
 	})
-	if _, _, err := h.syncForwardServicesDetailed(forward, "UpdateService", true); err != nil {
+	_, warnings, err = h.syncForwardServicesDetailed(forward, "UpdateService", true)
+	if err != nil {
 		t.Fatalf("timed-out entry must be skipped with a warning, got error: %v", err)
+	}
+	replyWarning := strings.Join(warnings, " ")
+	if !strings.Contains(replyWarning, "命令已发出但响应超时") ||
+		!strings.Contains(replyWarning, "实际状态待确认") ||
+		strings.Contains(replyWarning, "已跳过下发") {
+		t.Fatalf("reply-timeout warning = %q, want uncertain-state notice without skip wording", replyWarning)
 	}
 	row = deployStatusRowOf(t, r, forwardID)
 	if row.State != repo.ForwardDeployStatePending {
@@ -160,8 +172,31 @@ func TestForwardDeployStatusTracksSuccessFailureAndPending(t *testing.T) {
 	if !strings.Contains(row.PendingReason, "超时") {
 		t.Fatalf("pending reason after timeout = %q, want timeout explanation", row.PendingReason)
 	}
+	replyReason := row.PendingReason
 
-	// 5. A later success clears the error, the pending reason and the counter.
+	// 5. Connect timeout before the command is delivered is a third, distinct
+	// pending reason.
+	connectionErr := errors.New("dial tcp 10.71.0.1:30000: i/o timeout")
+	if !isCommandConnectionTimeoutError(connectionErr) {
+		t.Fatal("dial timeout must be classified as a connection timeout")
+	}
+	if isCommandReplyLostError(connectionErr) {
+		t.Fatal("a connect timeout must not be classified as a lost command reply")
+	}
+	h.recordForwardDeployOutcome(forwardID, 1, connectionErr)
+	row = deployStatusRowOf(t, r, forwardID)
+	if row.State != repo.ForwardDeployStatePending {
+		t.Fatalf("state after connect timeout = %q, want pending", row.State)
+	}
+	connectionReason := row.PendingReason
+	if !strings.Contains(connectionReason, "连接超时") || strings.Contains(connectionReason, "不在线") {
+		t.Fatalf("connect-timeout pending reason = %q", connectionReason)
+	}
+	if offlineReason == replyReason || offlineReason == connectionReason || replyReason == connectionReason {
+		t.Fatalf("three pending reasons must differ: offline=%q reply=%q connection=%q", offlineReason, replyReason, connectionReason)
+	}
+
+	// 6. A later success clears the error, the pending reason and the counter.
 	policy.set(func(cleanupAgentCommand) testAgentReply {
 		return testAgentReply{reply: true, success: true}
 	})
@@ -249,5 +284,175 @@ func TestForwardDeployStatusPrunedAndCascaded(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].NodeID != 2 {
 		t.Fatalf("node delete must drop only node 1 rows, got %+v", rows)
+	}
+}
+
+func TestForwardDeployWarningsDistinguishFailureModes(t *testing.T) {
+	offline := errors.New("服务器不在线")
+	connectionTimeout := errors.New("dial tcp 10.71.0.1:30000: i/o timeout")
+	replyLost := errors.New("等待服务器响应超时")
+
+	offlineWarning := forwardDeploySkipWarning("entry-a", offline)
+	connectionWarning := forwardDeploySkipWarning("entry-a", connectionTimeout)
+	replyWarning := forwardDeploySkipWarning("entry-a", replyLost)
+
+	if !strings.Contains(offlineWarning, "不在线，已跳过下发") {
+		t.Fatalf("offline warning = %q", offlineWarning)
+	}
+	if !strings.Contains(connectionWarning, "连接超时") ||
+		!strings.Contains(connectionWarning, "命令未下发") ||
+		strings.Contains(connectionWarning, "不在线") ||
+		strings.Contains(connectionWarning, "实际状态待确认") {
+		t.Fatalf("connection-timeout warning = %q", connectionWarning)
+	}
+	if !strings.Contains(replyWarning, "命令已发出但响应超时") ||
+		!strings.Contains(replyWarning, "实际状态待确认") ||
+		strings.Contains(replyWarning, "已跳过下发") ||
+		strings.Contains(replyWarning, "不在线") {
+		t.Fatalf("reply-timeout warning = %q", replyWarning)
+	}
+	if offlineWarning == connectionWarning || offlineWarning == replyWarning || connectionWarning == replyWarning {
+		t.Fatalf("three warnings must differ: %q / %q / %q", offlineWarning, connectionWarning, replyWarning)
+	}
+}
+
+type forwardDeleteStateCounts struct {
+	forwards int64
+	ports    int64
+	deploy   int64
+	counters int64
+}
+
+func seedForwardDeletionState(t *testing.T, r *repo.Repository, forwardID, at int64) {
+	t.Helper()
+	if err := r.RecordForwardDeploySuccess(forwardID, 1, at); err != nil {
+		t.Fatalf("record deploy status for forward %d: %v", forwardID, err)
+	}
+	if err := r.UpsertNftCounterStates([]repo.NftCounterStateInput{{
+		NodeID:        1,
+		ForwardID:     forwardID,
+		Protocol:      "tcp",
+		Direction:     "to-target",
+		RuleHash:      "delete-cascade",
+		Bytes:         100,
+		Packets:       1,
+		CollectedTime: at,
+	}}, at); err != nil {
+		t.Fatalf("record nft counter for forward %d: %v", forwardID, err)
+	}
+}
+
+func forwardDeleteStateOf(t *testing.T, r *repo.Repository, forwardID int64) forwardDeleteStateCounts {
+	t.Helper()
+	count := func(modelValue interface{}, where string) int64 {
+		var n int64
+		if err := r.DB().Model(modelValue).Where(where, forwardID).Count(&n).Error; err != nil {
+			t.Fatalf("count forward %d state: %v", forwardID, err)
+		}
+		return n
+	}
+	return forwardDeleteStateCounts{
+		forwards: count(&model.Forward{}, "id = ?"),
+		ports:    count(&model.ForwardPort{}, "forward_id = ?"),
+		deploy:   count(&model.ForwardDeployStatus{}, "forward_id = ?"),
+		counters: count(&model.NftCounterState{}, "forward_id = ?"),
+	}
+}
+
+func TestForwardDeletePathsCleanDeployStateAndPreserveOtherForward(t *testing.T) {
+	for _, path := range []string{"normal", "batch", "force"} {
+		t.Run(path, func(t *testing.T) {
+			h, r, _, _ := newForwardCleanupTestHandler(t)
+			now := time.Now().UnixMilli()
+			firstID := seedDeployStatusForward(t, r, 1)
+			secondID := seedDeployStatusForward(t, r, 1)
+			seedForwardDeletionState(t, r, firstID, now+1)
+			seedForwardDeletionState(t, r, secondID, now+2)
+
+			res := httptest.NewRecorder()
+			switch path {
+			case "normal":
+				h.forwardDelete(res, newAuthenticatedJSONRequest(t, map[string]int64{"id": firstID}))
+			case "batch":
+				h.forwardBatchDelete(res, newAuthenticatedJSONRequest(t, map[string][]int64{"ids": {firstID}}))
+			case "force":
+				h.forwardForceDelete(res, newAuthenticatedJSONRequest(t, map[string]int64{"id": firstID}))
+			}
+			code, msg := decodeForwardMutationResult(t, res)
+			if code != 0 {
+				t.Fatalf("%s delete failed: code=%d msg=%q", path, code, msg)
+			}
+
+			deleted := forwardDeleteStateOf(t, r, firstID)
+			if deleted.forwards != 0 || deleted.ports != 0 || deleted.deploy != 0 || deleted.counters != 0 {
+				t.Fatalf("%s delete left state behind: %+v", path, deleted)
+			}
+			kept := forwardDeleteStateOf(t, r, secondID)
+			if kept.forwards != 1 || kept.ports != 1 || kept.deploy != 1 || kept.counters != 1 {
+				t.Fatalf("%s delete affected another forward: %+v", path, kept)
+			}
+		})
+	}
+}
+
+func TestForwardRollbackDeleteRemovesDeployStatusButPreservesCleanupTask(t *testing.T) {
+	h, r, agent, policy := newForwardCleanupTestHandler(t)
+	now := time.Now().UnixMilli()
+	forwardID := seedDeployStatusForward(t, r, 1)
+	seedForwardDeletionState(t, r, forwardID, now+1)
+
+	forward, err := h.getForwardRecord(forwardID)
+	if err != nil {
+		t.Fatalf("load forward: %v", err)
+	}
+	tunnel, err := h.getTunnelRecord(forward.TunnelID)
+	if err != nil {
+		t.Fatalf("load tunnel: %v", err)
+	}
+
+	policy.set(func(command cleanupAgentCommand) testAgentReply {
+		if command.Type == "DeleteService" {
+			return testAgentReply{reply: true, success: false, message: "cleanup temporarily failed"}
+		}
+		return testAgentReply{reply: true, success: true}
+	})
+	rollbackErr := h.rollbackFailedForwardCreate(
+		forward,
+		tunnel,
+		[]int64{1},
+		false,
+		forwardServiceSyncResult{ServiceNamesByNode: map[int64][]string{
+			1: {"1_0_0_tcp", "1_0_0_udp"},
+		}},
+		errors.New("simulated apply failure"),
+	)
+	if rollbackErr == nil || !strings.Contains(rollbackErr.Error(), "待重试") {
+		t.Fatalf("expected persisted cleanup retry notice, got %v", rollbackErr)
+	}
+
+	deleted := forwardDeleteStateOf(t, r, forwardID)
+	if deleted.forwards != 0 || deleted.ports != 0 || deleted.deploy != 0 || deleted.counters != 0 {
+		t.Fatalf("rollback delete left forward state behind: %+v", deleted)
+	}
+	tasks, err := r.ListForwardCleanupTasks()
+	if err != nil {
+		t.Fatalf("list cleanup tasks: %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].ForwardID != forwardID || tasks[0].NodeID != 1 {
+		t.Fatalf("rollback cleanup task was not preserved: %+v", tasks)
+	}
+
+	beforeRetry := len(agent.ofType("DeleteService"))
+	policy.set(func(cleanupAgentCommand) testAgentReply {
+		return testAgentReply{reply: true, success: true}
+	})
+	if err := h.retryPendingForwardCleanups(); err != nil {
+		t.Fatalf("cleanup retry failed: %v", err)
+	}
+	if count := countForwardCleanupTasks(t, r); count != 0 {
+		t.Fatalf("cleanup task did not drain after agent recovery, count=%d", count)
+	}
+	if len(agent.ofType("DeleteService")) <= beforeRetry {
+		t.Fatalf("cleanup retry did not issue DeleteService (before=%d after=%d)", beforeRetry, len(agent.ofType("DeleteService")))
 	}
 }

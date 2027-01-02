@@ -124,6 +124,19 @@ func TestDeleteForwardCascadeRemovesNftCounterStateOnlyForDeletedForward(t *test
 	if err := r.DB().Create(&forwards).Error; err != nil {
 		t.Fatalf("seed forwards: %v", err)
 	}
+	ports := []model.ForwardPort{
+		{ForwardID: 42, NodeID: 11, Port: 10042},
+		{ForwardID: 43, NodeID: 11, Port: 10043},
+	}
+	if err := r.DB().Create(&ports).Error; err != nil {
+		t.Fatalf("seed forward ports: %v", err)
+	}
+	if err := r.RecordForwardDeploySuccess(42, 11, now); err != nil {
+		t.Fatalf("record forward 42 deploy status: %v", err)
+	}
+	if err := r.RecordForwardDeploySuccess(43, 11, now); err != nil {
+		t.Fatalf("record forward 43 deploy status: %v", err)
+	}
 	if err := r.UpsertNftCounterStates([]NftCounterStateInput{
 		{NodeID: 11, ForwardID: 42, Protocol: "tcp", Direction: "to-target", RuleHash: "a", Bytes: 100, Packets: 10, CollectedTime: now},
 		{NodeID: 11, ForwardID: 43, Protocol: "udp", Direction: "from-target", RuleHash: "b", Bytes: 200, Packets: 20, CollectedTime: now},
@@ -141,6 +154,27 @@ func TestDeleteForwardCascadeRemovesNftCounterStateOnlyForDeletedForward(t *test
 	}
 	if len(rows) != 1 || rows[0].ForwardID != 43 {
 		t.Fatalf("expected only forward 43 counter state to remain, got %+v", rows)
+	}
+	deployRows, err := r.ListForwardDeployStatusViews(nil)
+	if err != nil {
+		t.Fatalf("ListForwardDeployStatusViews: %v", err)
+	}
+	if len(deployRows) != 1 || deployRows[0].ForwardID != 43 || deployRows[0].NodeID != 11 {
+		t.Fatalf("expected only forward 43 deploy status to remain, got %+v", deployRows)
+	}
+	ports42, err := r.ListForwardPorts(42)
+	if err != nil {
+		t.Fatalf("ListForwardPorts(42): %v", err)
+	}
+	if len(ports42) != 0 {
+		t.Fatalf("forward 42 ports survived cascade: %+v", ports42)
+	}
+	ports43, err := r.ListForwardPorts(43)
+	if err != nil {
+		t.Fatalf("ListForwardPorts(43): %v", err)
+	}
+	if len(ports43) != 1 || ports43[0].Port != 10043 {
+		t.Fatalf("forward 43 ports changed: %+v", ports43)
 	}
 	var deletedForwardCount int64
 	if err := r.DB().Model(&model.Forward{}).Where("id = ?", int64(42)).Count(&deletedForwardCount).Error; err != nil {

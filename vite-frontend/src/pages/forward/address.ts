@@ -16,12 +16,97 @@ const splitAddressEntries = (value: string): string[] => {
     .filter((item) => item);
 };
 
-const formatAddressWithPort = (ip: string, port: number): string => {
-  if (ip.includes(":") && !ip.startsWith("[")) {
-    return `[${ip}]:${port}`;
+const IPV4_HOST =
+  /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+const IPV6_HOST =
+  /^((([0-9a-fA-F]{1,4}:){7}([0-9a-fA-F]{1,4}|:))|(([0-9a-fA-F]{1,4}:){6}(:[0-9a-fA-F]{1,4}|((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-fA-F]{1,4}:){5}(((:[0-9a-fA-F]{1,4}){1,2})|:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-fA-F]{1,4}:){4}(((:[0-9a-fA-F]{1,4}){1,3})|((:[0-9a-fA-F]{1,4})?:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){3}(((:[0-9a-fA-F]{1,4}){1,4})|((:[0-9a-fA-F]{1,4}){0,2}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){2}(((:[0-9a-fA-F]{1,4}){1,5})|((:[0-9a-fA-F]{1,4}){0,3}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){1}(((:[0-9a-fA-F]{1,4}){1,6})|((:[0-9a-fA-F]{1,4}){0,4}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(:(((:[0-9a-fA-F]{1,4}){1,7})|((:[0-9a-fA-F]{1,4}){0,5}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:)))$/;
+const HOSTNAME =
+  /^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)*$/;
+const NUMERIC_DOTTED_HOST = /^[0-9]+(?:\.[0-9]+)+$/;
+const PORT_TEXT = /^\d{1,5}$/;
+
+const isValidIPv6Host = (host: string): boolean => IPV6_HOST.test(host);
+
+export interface ForwardTargetAddress {
+  host: string;
+  port: number;
+}
+
+// Parses one forwarding target. IPv4, hostnames and bracketed IPv6 literals
+// must carry an explicit port in 1-65535. A numeric dotted host may only be a
+// valid IPv4 literal; it must never fall back to the hostname grammar.
+export const parseForwardTargetAddress = (
+  value: string,
+): ForwardTargetAddress | null => {
+  const address = value.trim();
+
+  if (!address) return null;
+
+  let host: string;
+  let portText: string;
+
+  if (address.startsWith("[")) {
+    const close = address.indexOf("]");
+
+    if (close < 0) return null;
+    host = address.slice(1, close);
+    if (address[close + 1] !== ":") return null;
+    portText = address.slice(close + 2);
+    if (!isValidIPv6Host(host)) return null;
+  } else {
+    const colon = address.lastIndexOf(":");
+
+    if (colon <= 0) return null;
+    host = address.slice(0, colon);
+    portText = address.slice(colon + 1);
+    // IPv6 literals must be wrapped in brackets so the port is unambiguous.
+    if (host.includes(":")) return null;
+    if (NUMERIC_DOTTED_HOST.test(host)) {
+      if (!IPV4_HOST.test(host)) return null;
+    } else if (!IPV4_HOST.test(host) && !HOSTNAME.test(host)) {
+      return null;
+    }
   }
 
-  return `${ip}:${port}`;
+  if (!PORT_TEXT.test(portText)) return null;
+
+  const port = Number(portText);
+
+  if (port < 1 || port > 65535) return null;
+
+  return { host, port };
+};
+
+export const isValidForwardTargetAddress = (value: string): boolean =>
+  parseForwardTargetAddress(value) !== null;
+
+export const isValidForwardTargetAddressList = (value: string): boolean => {
+  const items = value
+    .split(/[,\r\n]+/)
+    .map((item) => item.trim())
+    .filter((item) => item);
+
+  return items.length > 0 && items.every(isValidForwardTargetAddress);
+};
+
+// Adds a port unless the entry already is a valid host:port target. Bare
+// IPv6 literals are hosts, not "host:port" strings: the trailing digits in
+// "2001:db8::1" must not be mistaken for a port.
+const formatAddressWithPort = (address: string, port: number): string => {
+  const host = address.trim();
+
+  if (!host) return "";
+  if (parseForwardTargetAddress(host)) return host;
+  if (
+    host.startsWith("[") &&
+    host.endsWith("]") &&
+    isValidIPv6Host(host.slice(1, -1))
+  ) {
+    return `${host}:${port}`;
+  }
+  if (isValidIPv6Host(host)) return `[${host}]:${port}`;
+
+  return `${host}:${port}`;
 };
 
 export const formatInAddress = (ipString: string, port: number): string => {
@@ -35,25 +120,17 @@ export const formatInAddress = (ipString: string, port: number): string => {
     return "";
   }
 
-  const hasPort = /:\d+$/.test(items[0]);
-
-  if (hasPort) {
-    if (items.length === 1) {
-      return items[0];
-    }
-
-    return `${items[0]} (+${items.length - 1}个)`;
-  }
-
-  if (!port) {
+  if (!parseForwardTargetAddress(items[0]) && !port) {
     return "";
   }
 
+  const formatted = formatAddressWithPort(items[0], port);
+
   if (items.length === 1) {
-    return formatAddressWithPort(items[0], port);
+    return formatted;
   }
 
-  return `${formatAddressWithPort(items[0], port)} (+${items.length - 1}个)`;
+  return `${formatted} (+${items.length - 1}个)`;
 };
 
 export const formatRemoteAddress = (addressString: string): string => {
@@ -91,35 +168,24 @@ export const resolveForwardAddressAction = (
     return { type: "none" };
   }
 
-  let addresses: string[];
+  const items = splitAddressEntries(addressString);
 
-  if (port !== null) {
-    const items = splitAddressEntries(addressString);
-
-    if (items.length <= 1) {
-      return {
-        type: "copy",
-        text: formatInAddress(addressString, port),
-        label: title,
-      };
-    }
-
-    const hasPort = /:\d+$/.test(items[0]);
-
-    addresses = hasPort
-      ? items
-      : items.map((ip) => formatAddressWithPort(ip, port));
-  } else {
-    addresses = splitAddressEntries(addressString);
-
-    if (addresses.length <= 1) {
-      return {
-        type: "copy",
-        text: addressString,
-        label: title,
-      };
-    }
+  if (items.length === 0) {
+    return { type: "none" };
   }
+
+  if (items.length === 1) {
+    return {
+      type: "copy",
+      text: port !== null ? formatInAddress(items[0], port) : items[0],
+      label: title,
+    };
+  }
+
+  const addresses =
+    port !== null
+      ? items.map((item) => formatAddressWithPort(item, port))
+      : items;
 
   return {
     type: "modal",
@@ -131,61 +197,3 @@ export const resolveForwardAddressAction = (
     })),
   };
 };
-
-// ─── Target address validation ──────────────────────────────────────
-// Shared by the forward form, the ny JSON import and the pipe import so all
-// three accept the same targets: IPv4, hostname/domain and bracketed IPv6,
-// always with an explicit port in 1-65535.
-
-const IPV4_HOST =
-  /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const IPV6_HOST =
-  /^((([0-9a-fA-F]{1,4}:){7}([0-9a-fA-F]{1,4}|:))|(([0-9a-fA-F]{1,4}:){6}(:[0-9a-fA-F]{1,4}|((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-fA-F]{1,4}:){5}(((:[0-9a-fA-F]{1,4}){1,2})|:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})|:))|(([0-9a-fA-F]{1,4}:){4}(((:[0-9a-fA-F]{1,4}){1,3})|((:[0-9a-fA-F]{1,4})?:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){3}(((:[0-9a-fA-F]{1,4}){1,4})|((:[0-9a-fA-F]{1,4}){0,2}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){2}(((:[0-9a-fA-F]{1,4}){1,5})|((:[0-9a-fA-F]{1,4}){0,3}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(([0-9a-fA-F]{1,4}:){1}(((:[0-9a-fA-F]{1,4}){1,6})|((:[0-9a-fA-F]{1,4}){0,4}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:))|(:(((:[0-9a-fA-F]{1,4}){1,7})|((:[0-9a-fA-F]{1,4}){0,5}:((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}))|:)))$/;
-const HOSTNAME =
-  /^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)*$/;
-
-export interface ForwardTargetAddress {
-  host: string;
-  port: number;
-}
-
-export const parseForwardTargetAddress = (
-  value: string,
-): ForwardTargetAddress | null => {
-  const address = value.trim();
-
-  if (!address) return null;
-
-  let host: string;
-  let portText: string;
-
-  if (address.startsWith("[")) {
-    const close = address.indexOf("]");
-
-    if (close < 0) return null;
-    host = address.slice(1, close);
-    if (address[close + 1] !== ":") return null;
-    portText = address.slice(close + 2);
-    if (!IPV6_HOST.test(host)) return null;
-  } else {
-    const colon = address.lastIndexOf(":");
-
-    if (colon <= 0) return null;
-    host = address.slice(0, colon);
-    portText = address.slice(colon + 1);
-    // IPv6 literals must be wrapped in brackets so the port is unambiguous.
-    if (host.includes(":")) return null;
-    if (!IPV4_HOST.test(host) && !HOSTNAME.test(host)) return null;
-  }
-
-  if (!/^\d{1,5}$/.test(portText)) return null;
-
-  const port = Number(portText);
-
-  if (port < 1 || port > 65535) return null;
-
-  return { host, port };
-};
-
-export const isValidForwardTargetAddress = (value: string): boolean =>
-  parseForwardTargetAddress(value) !== null;

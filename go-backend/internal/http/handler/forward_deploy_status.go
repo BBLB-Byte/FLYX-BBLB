@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"log"
 	"time"
 )
@@ -18,17 +19,45 @@ func (h *Handler) recordForwardDeployOutcome(forwardID, nodeID int64, err error)
 	switch {
 	case err == nil:
 		saveErr = h.repo.RecordForwardDeploySuccess(forwardID, nodeID, now)
-	case isCommandReplyLostError(err):
-		// The command reached the agent but its reply did not arrive in time.
-		// The entry may already be listening; wait for the reconnect to confirm.
-		saveErr = h.repo.RecordForwardDeployPending(forwardID, nodeID, "命令已发出但响应超时，等待重连后确认补发", now)
-	case isNodeOfflineOrTimeoutError(err):
-		saveErr = h.repo.RecordForwardDeployPending(forwardID, nodeID, "服务器不在线，等待重连后补发", now)
+	case isCommandReplyLostError(err), isNodeOfflineOrTimeoutError(err):
+		saveErr = h.repo.RecordForwardDeployPending(forwardID, nodeID, forwardDeployPendingReason(err), now)
 	default:
 		saveErr = h.repo.RecordForwardDeployFailure(forwardID, nodeID, err.Error(), now)
 	}
 	if saveErr != nil {
 		log.Printf("forward deploy status save failed forward=%d node=%d: %v", forwardID, nodeID, saveErr)
+	}
+}
+
+// forwardDeployPendingReason explains why an entry is pending without
+// conflating an offline node, a connect timeout and a delivered command whose
+// reply was lost.
+func forwardDeployPendingReason(err error) string {
+	switch {
+	case isCommandReplyLostError(err):
+		return "命令已发出但响应超时，等待重连后确认补发"
+	case isCommandConnectionTimeoutError(err):
+		return "服务器连接超时，命令未下发，等待重连后补发"
+	case isCommandNotSentError(err):
+		return "服务器不在线，等待重连后补发"
+	default:
+		return "服务器暂不可达，等待重连后补发"
+	}
+}
+
+// forwardDeploySkipWarning is the user-facing warning for a per-entry deploy
+// that was deferred. Reply-loss must never claim the command was skipped: the
+// agent may already be listening.
+func forwardDeploySkipWarning(nodeName string, err error) string {
+	switch {
+	case isCommandReplyLostError(err):
+		return fmt.Sprintf("服务器 %s 命令已发出但响应超时，实际状态待确认", nodeName)
+	case isCommandConnectionTimeoutError(err):
+		return fmt.Sprintf("服务器 %s 连接超时，命令未下发", nodeName)
+	case isCommandNotSentError(err):
+		return fmt.Sprintf("服务器 %s 不在线，已跳过下发", nodeName)
+	default:
+		return fmt.Sprintf("服务器 %s 不在线，已跳过下发", nodeName)
 	}
 }
 

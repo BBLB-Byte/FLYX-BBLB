@@ -366,11 +366,11 @@ func isCommandNotSentError(err error) bool {
 	return strings.Contains(msg, "服务器不在线") || strings.Contains(msg, "节点不在线")
 }
 
-// isCommandReplyLostError reports whether the command was delivered but no
-// reply arrived in time. The agent may already have applied it, so callers
-// must not treat this like an offline node: the runtime change may exist and
-// has to be cleaned up by name.
-func isCommandReplyLostError(err error) bool {
+// isCommandConnectionTimeoutError reports whether establishing/talking to the
+// node connection timed out before the command could be delivered. This is
+// different from both an offline node and a command that was written to an
+// already-connected agent but whose reply timed out.
+func isCommandConnectionTimeoutError(err error) bool {
 	if err == nil || isCommandNotSentError(err) {
 		return false
 	}
@@ -378,7 +378,33 @@ func isCommandReplyLostError(err error) bool {
 	if msg == "" {
 		return false
 	}
-	return strings.Contains(msg, "等待服务器响应超时") || strings.Contains(msg, "timeout") || strings.Contains(msg, "超时")
+	if strings.Contains(msg, "connection timed out") ||
+		strings.Contains(msg, "connection timeout") ||
+		strings.Contains(msg, "connect timed out") ||
+		strings.Contains(msg, "connect timeout") ||
+		strings.Contains(msg, "dial timeout") ||
+		strings.Contains(msg, "连接超时") {
+		return true
+	}
+	return strings.Contains(msg, "dial tcp") && strings.Contains(msg, "timeout")
+}
+
+// isCommandReplyLostError reports whether the command was delivered but no
+// reply arrived in time. The agent may already have applied it, so callers
+// must not treat this like an offline node: the runtime change may exist and
+// has to be cleaned up by name.
+func isCommandReplyLostError(err error) bool {
+	if err == nil || isCommandNotSentError(err) || isCommandConnectionTimeoutError(err) {
+		return false
+	}
+	msg := strings.ToLower(strings.TrimSpace(err.Error()))
+	if msg == "" {
+		return false
+	}
+	return strings.Contains(msg, "等待服务器响应超时") ||
+		strings.Contains(msg, "等待节点响应超时") ||
+		strings.Contains(msg, "timeout") ||
+		strings.Contains(msg, "超时")
 }
 
 func buildTunnelChainConfig(tunnelID int64, fromNodeID int64, targets []tunnelRuntimeNode, nodes map[int64]*nodeRecord, ipPreference string) (map[string]interface{}, error) {

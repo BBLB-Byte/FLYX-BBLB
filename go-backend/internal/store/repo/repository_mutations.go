@@ -629,6 +629,8 @@ func (r *Repository) DeleteForwardCascade(forwardID int64) error {
 		if err := tx.Where("forward_id = ?", forwardID).Delete(&model.ForwardPort{}).Error; err != nil {
 			return err
 		}
+		// Delete directly in this transaction; DeleteForwardDeployStatuses uses
+		// r.db and would escape the cascade transaction.
 		if err := tx.Where("forward_id = ?", forwardID).Delete(&model.ForwardDeployStatus{}).Error; err != nil {
 			return err
 		}

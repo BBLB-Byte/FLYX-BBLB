@@ -232,6 +232,10 @@ func firstNonEmpty(values ...string) string {
 // createRelayForward mirrors the admin path of forwardCreate: same port
 // validation, persistence and runtime sync, without user-facing quota checks.
 func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRecord, remoteAddr string, inPort int, proxyProtocolSend int) (int64, error) {
+	remoteAddr = strings.TrimSpace(remoteAddr)
+	if err := validateForwardTargetAddresses(remoteAddr); err != nil {
+		return 0, err
+	}
 	entryNodes, err := h.tunnelEntryNodeIDs(tunnel.ID)
 	if err != nil {
 		return 0, err

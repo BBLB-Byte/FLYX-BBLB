@@ -41,9 +41,13 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := asString(req["name"])
-	remoteAddr := asString(req["remoteAddr"])
+	remoteAddr := strings.TrimSpace(asString(req["remoteAddr"]))
 	if name == "" || remoteAddr == "" {
 		response.WriteJSON(w, response.ErrDefault("转发名称和目标地址不能为空"))
+		return
+	}
+	if err := validateForwardTargetAddresses(remoteAddr); err != nil {
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	entryNodes, _ := h.tunnelEntryNodeIDs(tunnelID)
@@ -186,9 +190,15 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = forward.Name
 	}
-	remoteAddr := strings.TrimSpace(asString(req["remoteAddr"]))
-	if remoteAddr == "" {
-		remoteAddr = forward.RemoteAddr
+	remoteAddr := forward.RemoteAddr
+	if _, hasRemoteAddr := req["remoteAddr"]; hasRemoteAddr {
+		remoteAddr = strings.TrimSpace(asString(req["remoteAddr"]))
+		if remoteAddr == "" {
+			remoteAddr = forward.RemoteAddr
+		} else if err := validateForwardTargetAddresses(remoteAddr); err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
 	}
 	isNftTunnel, entryNodes, err := h.tunnelUsesNftables(tunnelID)
 	if err != nil {

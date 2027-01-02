@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 
 import { createForward } from "@/api";
 import { copyWithToast } from "@/utils/clipboard";
-import { isValidForwardTargetAddress } from "@/pages/forward/address";
+import { isValidForwardTargetAddressList } from "@/pages/forward/address";
 import {
   convertNyItemToForwardInput,
   parseNyFormatData,
@@ -243,12 +243,7 @@ export function useForwardImportExport(
             continue;
           }
 
-          const addresses = remoteAddr.trim().split(",");
-          const isValidFormat = addresses.every((addr) =>
-            isValidForwardTargetAddress(addr),
-          );
-
-          if (!isValidFormat) {
+          if (!isValidForwardTargetAddressList(remoteAddr.trim())) {
             appendResult(
               failedForwardImportResult(
                 lineNumber,

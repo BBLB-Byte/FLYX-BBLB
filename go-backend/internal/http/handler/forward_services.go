@@ -111,7 +111,7 @@ func (h *Handler) syncForwardServicesDetailed(forward *forwardRecord, method str
 				result.ServiceNamesByNode[node.ID] = serviceNames
 			}
 			h.recordForwardDeployOutcome(forward.ID, node.ID, err)
-			warnings = append(warnings, fmt.Sprintf("服务器 %s 不在线，已跳过下发", node.Name))
+			warnings = append(warnings, forwardDeploySkipWarning(node.Name, err))
 			continue
 		}
 		if err != nil {

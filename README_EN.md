@@ -21,9 +21,9 @@ Manage your own servers, tunnels, and port-forwarding rules without proxy nodes,
 
 ---
 
-## Version 2.1.0
+## Version 2.1.1
 
-Version 2.1.0 continues the frontend split: the forward list filtering, sorting and grouping derivations move into a `useForwardListOrder` hook, and the local JSON backup export / import moves into a `BackupTransferCard` component. It also adds consistency regressions for legacy agent reporting and post-upgrade redeploy.
+Version 2.1.1 fixes four edge cases: deleting a rule now cleans its entry deploy status across normal, batch, force and rollback paths; bare IPv6 addresses are no longer mistaken for addresses that already include a port, while invalid numeric dotted IPv4 hosts are rejected by the form, both import formats and the backend API; target-address validation is aligned between frontend and backend; and timeout warnings now distinguish an offline server, a connection timeout and a command that was sent but whose reply timed out with its actual state still unconfirmed.
 
 Version 2.0.0 is the milestone release that collects everything since the 1.1.0 pure-forwarding slim-down: per-entry deploy status, background job status, compact dashboard overview endpoints (forwards / servers / tunnels), the large-file splits and the consistency regression tests. This release finishes the frontend split (forward batch actions hook, server monitor modal components) and adds a multi-entry offline / reconnect consistency test.
 

@@ -224,6 +224,9 @@ test("parseNyFormatData rejects invalid IPv6 and port forms (N06)", () => {
     ":443",
     "[not-ipv6]:443",
     "1.1.1.1",
+    "256.1.1.1:443",
+    "999.999.999.999:443",
+    "1.2.3:443",
   ];
 
   for (const dest of invalid) {
