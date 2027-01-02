@@ -1,9 +1,3 @@
-import type {
-  SystemUpgradeCheckApiData,
-  SystemUpgradeReleaseApiItem,
-  SystemUpgradeVersionApiData,
-} from "@/api/types";
-
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -26,9 +20,6 @@ import {
   exportBackup,
   importBackup,
   getStorageSummary,
-  getSystemUpgradeVersion,
-  checkSystemUpgrade,
-  runSystemUpgrade,
 } from "@/api";
 import { AnimatedPage } from "@/components/animated-page";
 import { PageHeader } from "@/components/page-kit";
@@ -62,6 +53,7 @@ import {
 } from "@/pages/config/section";
 import { GistBackup } from "@/pages/config/gist-backup";
 import { JobStatusCard } from "@/pages/config/job-status-card";
+import { useSystemUpgrade } from "@/pages/config/use-system-upgrade";
 import { isAdmin } from "@/utils/auth";
 import { getCachedConfigs, configCache, updateSiteConfig } from "@/config/site";
 import {
@@ -212,19 +204,23 @@ export default function ConfigPage() {
   );
 
   const updateChannel: UpdateReleaseChannel = getUpdateReleaseChannel();
-  const [systemUpgradeInfo, setSystemUpgradeInfo] =
-    useState<SystemUpgradeVersionApiData | null>(null);
-  const [systemUpgradeChecking, setSystemUpgradeChecking] = useState(false);
-  const [systemUpgradeExecuting, setSystemUpgradeExecuting] = useState(false);
-  const [systemUpgradeLoading, setSystemUpgradeLoading] = useState(true);
-  const [systemUpgradeModalOpen, setSystemUpgradeModalOpen] = useState(false);
-  const [systemUpgradeReleases, setSystemUpgradeReleases] = useState<
-    SystemUpgradeReleaseApiItem[]
-  >([]);
-  const [systemUpgradeCheckedChannel, setSystemUpgradeCheckedChannel] =
-    useState<UpdateReleaseChannel | null>(null);
-  const [systemUpgradeSelectedVersion, setSystemUpgradeSelectedVersion] =
-    useState("");
+  const {
+    systemUpgradeInfo,
+    systemUpgradeLoading,
+    systemUpgradeChecking,
+    systemUpgradeExecuting,
+    systemUpgradeModalOpen,
+    setSystemUpgradeModalOpen,
+    systemUpgradeReleases,
+    systemUpgradeReleasesMatchChannel,
+    systemUpgradeSelectedVersion,
+    setSystemUpgradeSelectedVersion,
+    canTriggerSystemUpgrade,
+    loadSystemUpgradeInfo,
+    handleCheckSystemUpgrade,
+    handleOpenSystemUpgradeModal,
+    handleConfirmSystemUpgrade,
+  } = useSystemUpgrade(updateChannel);
   const [previewLoadFailed, setPreviewLoadFailed] = useState<
     Partial<Record<BrandPreviewKey, boolean>>
   >({});
@@ -232,26 +228,6 @@ export default function ConfigPage() {
     Partial<Record<BrandPreviewKey, boolean>>
   >({});
   const [storageSummary, setStorageSummary] = useState("加载中...");
-  const systemUpgradeReleasesMatchChannel =
-    systemUpgradeCheckedChannel === updateChannel;
-  const systemUpgradeHasConfirmedUpdate = Boolean(
-    systemUpgradeInfo?.hasUpdate &&
-      systemUpgradeReleasesMatchChannel &&
-      systemUpgradeReleases.length > 0,
-  );
-  const canTriggerSystemUpgrade = Boolean(
-    !systemUpgradeLoading &&
-      !systemUpgradeChecking &&
-      !systemUpgradeExecuting &&
-      systemUpgradeInfo?.capability.capable !== false,
-  );
-  const canOpenSystemUpgradeModal = Boolean(
-    systemUpgradeInfo?.capability.capable &&
-      systemUpgradeHasConfirmedUpdate &&
-      !systemUpgradeLoading &&
-      !systemUpgradeChecking &&
-      !systemUpgradeExecuting,
-  );
 
   // 权限检查
   useEffect(() => {
@@ -311,32 +287,6 @@ export default function ConfigPage() {
     }
   };
 
-  const loadSystemUpgradeInfo = async (channel = updateChannel) => {
-    setSystemUpgradeLoading(true);
-    try {
-      const response = await getSystemUpgradeVersion();
-
-      if (response.code === 0 && response.data) {
-        setSystemUpgradeInfo({
-          ...response.data,
-          channel,
-          hasUpdate:
-            response.data.channel === channel ? response.data.hasUpdate : false,
-          latestVersion:
-            response.data.channel === channel
-              ? response.data.latestVersion
-              : "",
-        });
-      } else {
-        setSystemUpgradeInfo(null);
-      }
-    } catch {
-      setSystemUpgradeInfo(null);
-    } finally {
-      setSystemUpgradeLoading(false);
-    }
-  };
-
   useEffect(() => {
     const timer = setTimeout(() => {
       loadConfigs(initialConfigs);
@@ -346,83 +296,6 @@ export default function ConfigPage() {
 
     return () => clearTimeout(timer);
   }, []);
-
-  const handleCheckSystemUpgrade = async () => {
-    const channel = updateChannel;
-
-    setSystemUpgradeChecking(true);
-    try {
-      const response = await checkSystemUpgrade(channel);
-
-      if (response.code === 0 && response.data) {
-        const data = response.data as SystemUpgradeCheckApiData;
-
-        setSystemUpgradeInfo(data);
-        setSystemUpgradeReleases(data.releases || []);
-        setSystemUpgradeCheckedChannel(channel);
-        setSystemUpgradeSelectedVersion("");
-        if (data.latestVersion && !data.hasUpdate) {
-          toast.success("当前已是最新版本");
-
-          return false;
-        }
-        toast.success(
-          data.latestVersion
-            ? `已检查到最新版本 ${data.latestVersion}`
-            : "未获取到可用版本",
-        );
-
-        return Boolean(
-          data.capability.capable && data.hasUpdate && data.releases?.length,
-        );
-      } else {
-        setSystemUpgradeReleases([]);
-        setSystemUpgradeCheckedChannel(null);
-        toast.error(response.msg || "检查更新失败");
-      }
-    } catch {
-      setSystemUpgradeReleases([]);
-      setSystemUpgradeCheckedChannel(null);
-      toast.error("检查更新失败，请重试");
-    } finally {
-      setSystemUpgradeChecking(false);
-    }
-
-    return false;
-  };
-
-  const handleOpenSystemUpgradeModal = async () => {
-    if (!canOpenSystemUpgradeModal) {
-      const checked = await handleCheckSystemUpgrade();
-
-      if (!checked) {
-        return;
-      }
-    }
-    setSystemUpgradeModalOpen(true);
-  };
-
-  const handleConfirmSystemUpgrade = async () => {
-    setSystemUpgradeExecuting(true);
-    try {
-      const response = await runSystemUpgrade(
-        systemUpgradeSelectedVersion || undefined,
-        updateChannel,
-      );
-
-      if (response.code === 0 && response.data) {
-        setSystemUpgradeModalOpen(false);
-        setSystemUpgradeSelectedVersion("");
-        toast.success("升级已开始，约 1 分钟后刷新页面", { duration: 8000 });
-      } else {
-        toast.error(response.msg || "面板升级失败");
-      }
-    } catch {
-      toast.error("面板升级失败，请重试");
-    } finally {
-      setSystemUpgradeExecuting(false);
-    }
-  };
 
   const handleConfigChange = (key: string, value: string) => {
     const newConfigs = { ...configs, [key]: value };
