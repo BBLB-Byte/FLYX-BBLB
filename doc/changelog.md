@@ -4,6 +4,14 @@
 
 版本下载见 [GitHub Releases](https://github.com/BBLB-Byte/FLYX-BBLB/releases)。
 
+## 2.1.0
+
+2027-01-02
+
+- **前端继续拆分**：转发页的筛选、排序与分组派生数据抽为 `useForwardListOrder` hook（`forward.tsx` 约 81 KB → 69 KB）；系统设置页的本地 JSON 备份导出 / 导入（类型选择、文件处理与两个选择弹窗）抽为 `BackupTransferCard` 组件（`config.tsx` 约 59 KB → 50 KB）。
+- **一致性回归补充**：新增旧版 Agent 上报测试（不带新参数连接、消息无 `type` 字段的旧系统信息仍进入指标管线）与 Agent 升级后重部署测试（重部署只发 `UpdateService`、不重复 `AddService`，并刷新入口部署状态）。
+- **升级**：仅需更新面板；Agent 无需升级。
+
 ## 2.0.0
 
 2027-01-02
